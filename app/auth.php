@@ -5,7 +5,7 @@ const SESSION_SECONDS = 12 * 3600;
 
 function hash_password(mixed $pw): string
 {
-    if (!is_string($pw) || strlen($pw) < 10) throw new UserError('Use a password of at least 10 characters.');
+    if (!is_string($pw) || strlen($pw) < 8) throw new UserError('Use a password of at least 8 characters.');
     if (strlen($pw) > 72) throw new UserError('Use a password of 72 characters or fewer.');
     return password_hash($pw, PASSWORD_BCRYPT, ['cost' => 11]);
 }

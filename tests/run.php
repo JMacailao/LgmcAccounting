@@ -65,15 +65,16 @@ $client = function () use ($port) {
 $pw = 'correct-horse-1';
 [$admin, $prep, $appr, $anon] = [$client(), $client(), $client(), $client()];
 $anon('GET', '/batches', null, 401);
+$admin('POST', '/setup', ['name' => 'Admin', 'username' => 'admin', 'password' => '4820571'], 400);
 $admin('POST', '/setup', ['name' => 'Admin', 'username' => 'admin', 'password' => $pw]);
 $anon('POST', '/setup', ['name' => 'X', 'username' => 'x', 'password' => $pw], 409);
 $admin('POST', '/users', ['name' => 'P', 'username' => 'prep', 'role' => 'preparer', 'password' => $pw]);
-$admin('POST', '/users', ['name' => 'A', 'username' => 'appr', 'role' => 'approver', 'password' => $pw]);
+$admin('POST', '/users', ['name' => 'A', 'username' => 'appr', 'role' => 'approver', 'password' => '48205713']);
 for ($i = 0; $i < 5; $i++) $anon('POST', '/login', ['username' => 'nobody', 'password' => 'wrong'], 401);
 $anon('POST', '/login', ['username' => 'NOBODY', 'password' => 'wrong'], 429);
 $prep('POST', '/login', ['username' => 'prep', 'password' => 'wrong'], 401);
 $prep('POST', '/login', ['username' => 'prep', 'password' => $pw]);
-$appr('POST', '/login', ['username' => 'appr', 'password' => $pw]);
+$appr('POST', '/login', ['username' => 'appr', 'password' => '48205713']);
 $prep('GET', '/users', null, 403);
 
 $file = fn(string $n): string => file_get_contents(__DIR__ . "/../samples/$n");

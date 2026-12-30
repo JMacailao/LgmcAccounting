@@ -78,7 +78,7 @@ async function boot() {
     <header><img src="icon.svg" alt=""><h1>Quick Accounts</h1><p class="dim">${s.setup ? 'Create the first administrator account to get started.' : 'Doctors’ professional fee payments'}</p></header>
     ${s.setup && html`<label class="f">Your name<input name="name" autocomplete="name" required></label>`}
     <label class="f">Username<input name="username" autocomplete="username" autocapitalize="none" required></label>
-    <label class="f">Password<input name="password" type="password" autocomplete="${s.setup ? 'new-password' : 'current-password'}" required>${s.setup && html`<small>At least 10 characters</small>`}</label>
+    <label class="f">Password<input name="password" type="password" autocomplete="${s.setup ? 'new-password' : 'current-password'}" required>${s.setup && html`<small>At least 8 characters or numbers</small>`}</label>
     <p class="err" role="alert"></p><button class="primary">${s.setup ? 'Create Account' : 'Sign In'}</button></form></div>`;
   $('.auth form').onsubmit = async (e) => {
     e.preventDefault();
@@ -319,7 +319,7 @@ const pages = {
       draw();
       $('#addcol').onclick = () => { read(); cols.push({ heading: '', field: 'blank' }); draw(); $$('#cols input').at(-1).focus(); };
       act($('#save'), async () => { read(); await api('PUT', '/settings/layout', { sheet: $('#sname').value, headings: $('#heads').checked, columns: cols }); toast('Layout saved. New files will use it.'); });
-      const pw = html`<label class="f">Password<input name="password" type="password" autocomplete="new-password" minlength="10" required><small>At least 10 characters</small></label>`;
+      const pw = html`<label class="f">Password<input name="password" type="password" autocomplete="new-password" minlength="8" required><small>At least 8 characters or numbers</small></label>`;
       $('#adduser').onclick = () => sheet({ title: 'Add Person', action: 'Add', body: html`<label class="f">Name<input name="name" required></label><label class="f">Username<input name="username" autocapitalize="none" autocomplete="off" maxlength="40" required></label><label class="f">Role<select name="role"><option value="preparer">Preparer: imports, computes and generates</option><option value="approver">Approver: approves or returns</option><option value="admin">Administrator: everything</option></select></label>${pw}`, submit: async (v) => { await api('POST', '/users', v); route(true); } });
       $$('[data-pw]').forEach((x) => { x.onclick = () => sheet({ title: 'Reset Password', action: 'Reset', body: pw, submit: async (v) => { await api('PATCH', `/users/${x.dataset.pw}`, v); toast('Password reset'); } }); });
       $$('[data-on]').forEach((x) => act(x, async () => { await api('PATCH', `/users/${x.dataset.on}`, { active: !!x.dataset.v }); route(true); }));
