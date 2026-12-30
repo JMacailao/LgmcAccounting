@@ -1,0 +1,9 @@
+Sample Hospital
+Radiology professional fees
+APV No.,Date,Doctor,Patient,Gross PF,Other Deductions
+RAD-1024,12/15/2026,"Dr. Maria L. Santos, MD",Sample patient A,"25,000.00",
+RAD-1025,12/15/2026,"Reyes, Antonio",Sample patient B,"18,450.50",500.00
+RAD-1026,12/16/2026,"Dr. Maria L. Santos, MD",Sample patient C,"7,333.33",
+RAD-1026,12/16/2026,"Santos, Maria L.",Sample patient C,"7,333.33",
+RAD-1027,12/16/2026,"Dr. Nadia Lim",Sample patient D,"9,000.00",
+,,TOTAL,,"67,117.16",500.00
