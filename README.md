@@ -2,36 +2,37 @@
 
 Pays doctors' professional fees (PF): **Start → Import APV → Auto Compute → Generate SB Excel → Approval**.
 
-## Run it
+Native PHP: no framework, no Composer, no database to set up.
 
-Needs [Node.js](https://nodejs.org) 22.13 or later.
+## Run it with XAMPP
 
-```bash
-npm install
-```
+1. Install XAMPP with PHP 8.1 or later.
+2. Copy this folder to `htdocs/quick-accounts`.
+3. In `php.ini`, make sure `extension=zip` and `extension=pdo_sqlite` have no `;` in front. Restart Apache.
+4. Open http://localhost/quick-accounts/ and create the administrator account. Add preparers and approvers in Settings.
 
-```bash
-npm start
-```
-
-Open http://localhost:3000. The first visit creates the administrator account; add preparers and approvers in Settings.
-
-To let other computers on the office network connect:
+Without XAMPP, using PHP on its own:
 
 ```bash
-QA_HOST=0.0.0.0 npm start
+php -S localhost:3000 -t public
 ```
-
-Create the administrator account before doing this. Put the server behind HTTPS (and set `QA_HTTPS=1`), because
-otherwise passwords and bank details cross the network unencrypted. `PORT` changes the port.
 
 ## Before real use
 
 - **Security Bank layout:** the starting columns are a placeholder. Match them to the bank's template in
   Settings, then test one file with the bank.
 - **Tax rates:** enter each doctor's rate as confirmed by your accountant. Tax is taken on the full gross PF; VAT is not separated.
-- **Backups:** all records are in `data/`. Stop the app and copy that folder regularly. `QA_DATA` changes its location.
+- **Protect the records:** everything is in `data/`. On Apache the included `.htaccess` files keep it private. On any other web
+  server, publish only the `public/` folder. The `QA_DATA` environment variable moves the records elsewhere.
+- **Use HTTPS** if other computers connect; otherwise passwords and bank details cross the network unencrypted.
+- **Backups:** stop Apache and copy the `data/` folder regularly.
 
 Try it with the made-up files in `samples/`: import `doctors.csv` under Doctors, then the APV files.
 
-`npm test` runs the tests. The design is in `docs/superpowers/specs/`.
+## Files
+
+| Folder | What's in it |
+|---|---|
+| `public/` | The pages, styles and `api.php`, which receives every request |
+| `app/` | Rules: importing, computing, bank file, approval, sign-in, database |
+| `tests/` | `php tests/run.php` checks the rules and the whole workflow |

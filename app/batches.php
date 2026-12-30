@@ -1,0 +1,233 @@
+<?php
+declare(strict_types=1);
+
+const OPEN = ['draft', 'returned'];
+
+function log_event(array $user, string $action, ?int $batch = null, ?int $doctor = null, string $detail = ''): void
+{
+    q('INSERT INTO events (at,user_id,batch_id,doctor_id,action,detail) VALUES (?,?,?,?,?,?)', gmdate('Y-m-d\TH:i:s\Z'), $user['id'], $batch, $doctor, $action, $detail);
+}
+function bank_layout(): array
+{
+    $s = row("SELECT value FROM settings WHERE key='layout'");
+    return $s ? json_decode($s['value'], true) : DEFAULT_LAYOUT;
+}
+function find_batch(int $id, ?array $statuses = null): array
+{
+    $b = row('SELECT * FROM batches WHERE id=?', $id) ?? throw new UserError('This batch no longer exists.', 404);
+    if ($statuses && !in_array($b['status'], $statuses, true)) throw new UserError('This batch is ' . ($b['status'] === 'generated' ? 'waiting for approval' : $b['status']) . ', so it can’t be changed this way.', 409);
+    return $b;
+}
+function touch_batch(int $id): void { q('UPDATE batches SET revision=revision+1 WHERE id=?', $id); }
+
+/** Preparing the batch, or changing one of its doctors since it began, rules a person out as approver. */
+function contributed(array $batch, array $user): bool
+{
+    return (bool) row("SELECT 1 FROM events WHERE user_id=? AND (
+        (batch_id=? AND action IN ('created','imported','edited','generated'))
+        OR (at>=? AND doctor_id IN (SELECT doctor_id FROM apvs WHERE batch_id=?)))", $user['id'], $batch['id'], $batch['created_at'], $batch['id']);
+}
+
+function batch_details(array $batch, array $user): array
+{
+    $id = $batch['id'];
+    $apvs = rows('SELECT a.*, d.name department, dr.name doctor, dr.rate_bp FROM apvs a JOIN departments d ON d.id=a.department_id
+        JOIN doctors dr ON dr.id=a.doctor_id WHERE batch_id=? ORDER BY d.name, a.apv_no, dr.name', $id);
+    $frozen = !in_array($batch['status'], OPEN, true);
+    $pay = [];
+    if ($frozen) $pay = array_column(rows('SELECT * FROM payments WHERE batch_id=?', $id), null, 'doctor_id');
+    else foreach (rows('SELECT * FROM doctors WHERE id IN (SELECT doctor_id FROM apvs WHERE batch_id=?)', $id) as $d) {
+        $pay[$d['id']] = ['doctor_id' => $d['id'], 'doctor' => $d['name'], 'tin' => $d['tin'], 'account_no' => $d['account_no'], 'account_name' => $d['account_name'] ?: $d['name'],
+            'rate_bp' => $d['rate_bp'], 'gross' => 0, 'tax' => 0, 'deductions' => 0, 'net' => 0];
+    }
+    foreach ($apvs as &$a) {
+        $p = &$pay[$a['doctor_id']];
+        $a['rate_bp'] = $p['rate_bp'];
+        $a['doctor'] = $p['doctor'];
+        $c = $p['rate_bp'] === null ? ['tax' => null, 'net' => null] : compute_pf($a['gross'], $p['rate_bp'], $a['deductions']);
+        $a += $c;
+        if (!$frozen) {
+            $p['gross'] += $a['gross'];
+            $p['deductions'] += $a['deductions'];
+            $p['tax'] = $c['tax'] === null ? null : $p['tax'] + $c['tax'];
+            $p['net'] = $c['net'] === null ? null : $p['net'] + $c['net'];
+        }
+        unset($p);
+    }
+    unset($a);
+    $pay = array_values($pay);
+    usort($pay, fn($x, $y) => strcasecmp($x['doctor'], $y['doctor']));
+    $problems = [];
+    $totals = ['gross' => 0, 'tax' => 0, 'deductions' => 0, 'net' => 0];
+    foreach ($pay as $p) {
+        // One unknown amount makes the total unknown, not smaller.
+        foreach ($totals as $k => $t) $totals[$k] = $t === null || $p[$k] === null ? null : $t + $p[$k];
+        if ($frozen) continue;
+        $say = function (string $problem) use (&$problems, $p) { $problems[] = ['doctor_id' => $p['doctor_id'], 'doctor' => $p['doctor'], 'problem' => $problem]; };
+        if ($p['rate_bp'] === null) $say('No tax rate');
+        if ($p['account_no'] === '') $say('No bank account number');
+        if ($p['net'] !== null && $p['net'] <= 0) $say('Nothing left to pay after deductions');
+    }
+    $contributed = contributed($batch, $user);
+    return array_merge($batch, [
+        'layout' => $batch['layout'] ? json_decode($batch['layout'], true) : bank_layout(),
+        'apvs' => $apvs, 'payments' => $pay, 'problems' => $problems, 'totals' => $totals,
+        'events' => rows('SELECT e.at,e.action,e.detail,u.name user FROM events e JOIN users u ON u.id=e.user_id WHERE batch_id=? ORDER BY e.id DESC', $id),
+        'can_approve' => $batch['status'] === 'generated' && $user['role'] !== 'preparer' && !$contributed, 'contributed' => $contributed,
+    ]);
+}
+
+function list_batches(array $user): array
+{
+    return array_map(function ($b) use ($user) {
+        $d = batch_details($b, $user);
+        return ['id' => $b['id'], 'code' => $b['code'], 'status' => $b['status'], 'pay_date' => $b['pay_date'], 'apvs' => count($d['apvs']), 'doctors' => count($d['payments']),
+            'departments' => array_values(array_unique(array_column($d['apvs'], 'department'))), 'totals' => $d['totals'], 'problems' => count($d['problems'])];
+    }, rows('SELECT * FROM batches ORDER BY id DESC LIMIT 200'));
+}
+
+function change_apv(array $user, int $id, ?array $body): array
+{
+    $new = null;
+    if ($body !== null) {
+        $raw = $body['deductions'] ?? null;
+        $new = $raw === '' ? 0 : (is_scalar($raw) ? to_centavos($raw) : null);
+        if ($new === null) throw new UserError('Enter deductions as an amount, such as 1,500.00.');
+    }
+    transaction(function () use ($user, $id, $new) {
+        $a = row('SELECT * FROM apvs WHERE id=?', $id) ?? throw new UserError('This APV is no longer in the batch.', 404);
+        find_batch($a['batch_id'], OPEN);
+        if ($new === null) q('DELETE FROM apvs WHERE id=?', $id); else q('UPDATE apvs SET deductions=? WHERE id=?', $new, $id);
+        log_event($user, 'edited', $a['batch_id'], null, $new === null ? "Removed APV {$a['apv_no']}" : "APV {$a['apv_no']}: deductions " . pesos($a['deductions']) . ' to ' . pesos($new));
+        touch_batch($a['batch_id']);
+    });
+    return [];
+}
+
+function delete_batch(array $user, int $id): array
+{
+    transaction(function () use ($user, $id) {
+        $b = find_batch($id, OPEN);
+        q('DELETE FROM batches WHERE id=?', $id);
+        log_event($user, 'deleted', $id, null, $b['code']);
+    });
+    return [];
+}
+
+function generate_batch(array $user, int $id, array $body): array
+{
+    $date = is_string($body['pay_date'] ?? null) ? to_date($body['pay_date']) : null;
+    if (!$date) throw new UserError('Choose a payment date.');
+    transaction(function () use ($user, $id, $body, $date) {
+        $b = find_batch($id, OPEN);
+        if (($body['revision'] ?? null) !== $b['revision']) throw new UserError('This batch changed while you were viewing it. Check the updated amounts, then try again.', 409);
+        $d = batch_details($b, $user);
+        if (!$d['payments']) throw new UserError('Import at least one APV first.');
+        if ($d['problems']) throw new UserError("{$d['problems'][0]['doctor']}: " . lcfirst($d['problems'][0]['problem']) . '. Fix every problem before generating.');
+        q('DELETE FROM payments WHERE batch_id=?', $id);
+        foreach ($d['payments'] as $p) q('INSERT INTO payments VALUES (?,?,?,?,?,?,?,?,?,?,?)', $id, $p['doctor_id'], $p['doctor'], $p['tin'], $p['account_no'], $p['account_name'], $p['rate_bp'], $p['gross'], $p['tax'], $p['deductions'], $p['net']);
+        q("UPDATE batches SET status='generated', pay_date=?, layout=?, return_reason='' WHERE id=?", $date, json_encode(bank_layout(), JSON_THROW_ON_ERROR), $id);
+        touch_batch($id);
+        log_event($user, 'generated', $id, null, 'Net ' . pesos($d['totals']['net']));
+    });
+    return [];
+}
+
+function reopen_batch(array $user, int $id): array
+{
+    transaction(function () use ($user, $id) {
+        find_batch($id, ['generated']);
+        q("UPDATE batches SET status='draft' WHERE id=?", $id);
+        touch_batch($id);
+        log_event($user, 'reopened', $id);
+    });
+    return [];
+}
+
+function decide_batch(array $user, int $id, string $decision, array $body): array
+{
+    transaction(function () use ($user, $id, $decision, $body) {
+        $b = find_batch($id, ['generated']);
+        if (($body['revision'] ?? null) !== $b['revision']) throw new UserError('This batch changed while you were viewing it. Review it again.', 409);
+        if ($decision === 'return') {
+            $reason = text_input($body['reason'] ?? '', 'A reason', 500, true);
+            q("UPDATE batches SET status='returned', return_reason=? WHERE id=?", $reason, $id);
+            log_event($user, 'returned', $id, null, $reason);
+        } else {
+            if (contributed($b, $user)) throw new UserError('You helped prepare this batch, so someone else needs to approve it.', 403);
+            q("UPDATE batches SET status='approved' WHERE id=?", $id);
+            log_event($user, 'approved', $id);
+        }
+        touch_batch($id);
+    });
+    return [];
+}
+
+function send_bank_file(array $user, int $id): never
+{
+    $b = find_batch($id, ['generated', 'approved']);
+    $approved = $b['status'] === 'approved';
+    $file = build_bank_file($b, rows('SELECT * FROM payments WHERE batch_id=? ORDER BY doctor COLLATE NOCASE', $id), json_decode($b['layout'], true));
+    log_event($user, 'downloaded', $id, null, $approved ? 'Approved file' : 'Unapproved copy');
+    header('Content-Type: application/vnd.openxmlformats-officedocument.spreadsheetml.sheet');
+    header('Content-Disposition: attachment; filename="' . ($approved ? '' : 'NOT-APPROVED_') . "SB_{$b['code']}.xlsx\"");
+    header('Content-Length: ' . strlen($file));
+    echo $file;
+    exit;
+}
+
+// ---- import ----
+
+function review_apvs(array $rows, array $columns): array
+{
+    $m = match_columns($rows, APV_FIELDS, $columns);
+    $items = $m['missing'] ? [] : parse_apvs($rows, $m);
+    $doctors = array_column(rows('SELECT id,name,name_key FROM doctors'), null, 'name_key');
+    $seen = [];
+    foreach ($items as &$it) {
+        $d = $doctors[name_key($it['doctor'])] ?? null;
+        if (!$d) {
+            if ($it['doctor'] !== '') { $it['problems'][] = 'Doctor isn’t in the list'; $it['unknown'] = true; }
+            continue;
+        }
+        $it['doctor_id'] = $d['id'];
+        $it['doctor'] = $d['name'];
+        if ($it['apv_no'] === '') continue;
+        $key = strtolower($it['apv_no']) . '|' . $d['id'];
+        $prior = row('SELECT b.code FROM apvs a JOIN batches b ON b.id=a.batch_id WHERE a.apv_no=? AND a.doctor_id=?', $it['apv_no'], $d['id']);
+        if ($prior) $it['problems'][] = "Already in {$prior['code']}";
+        elseif (isset($seen[$key])) $it['problems'][] = "Same APV as row {$seen[$key]}";
+        else $seen[$key] = $it['row'];
+    }
+    unset($it);
+    $m['map'] = (object) $m['map'];
+    $fields = [];
+    foreach (APV_FIELDS as $k => $f) $fields[] = ['key' => $k, 'label' => $f['label'], 'required' => $f['required']];
+    return $m + ['fields' => $fields, 'items' => $items];
+}
+
+function import_apvs(array $user, array $rows, array $columns, array $query): array
+{
+    $department = text_input($query['department'] ?? '', 'Department', 80, true);
+    $filename = text_input($query['filename'] ?? '', 'File name', 250);
+    return transaction(function () use ($user, $rows, $columns, $query, $department, $filename) {
+        $ready = array_filter(review_apvs($rows, $columns)['items'], fn($i) => !$i['problems']);
+        $n = count($ready);
+        if (!$n) throw new UserError('No rows are ready to import.');
+        if ((string) $n !== ($query['expected'] ?? '')) throw new UserError('Some rows changed since you reviewed them. Review the file again.', 409);
+        q('INSERT OR IGNORE INTO departments (name) VALUES (?)', $department);
+        $dept = row('SELECT id FROM departments WHERE name=?', $department)['id'];
+        if (($query['batch'] ?? '') !== '') $id = find_batch((int) $query['batch'], OPEN)['id'];
+        else {
+            q('INSERT INTO batches (code,created_at) VALUES (?,?)', bin2hex(random_bytes(8)), gmdate('Y-m-d\TH:i:s\Z'));
+            $id = (int) db()->lastInsertId();
+            q('UPDATE batches SET code=? WHERE id=?', sprintf('PF-%s-%04d', date('Y'), $id), $id);
+            log_event($user, 'created', $id);
+        }
+        foreach ($ready as $i) q('INSERT INTO apvs (batch_id,department_id,doctor_id,apv_no,apv_date,particulars,gross,deductions) VALUES (?,?,?,?,?,?,?,?)',
+            $id, $dept, $i['doctor_id'], $i['apv_no'], $i['apv_date'], $i['particulars'], $i['gross'], $i['deductions']);
+        log_event($user, 'imported', $id, null, "$n from $department ($filename)");
+        touch_batch($id);
+        return ['batch' => $id, 'imported' => $n];
+    });
+}

@@ -21,10 +21,13 @@ Guidelines as the look, and "SB Excel" meaning the Security Bank upload file.
 - The app does not send money.
 
 ## Approaches considered
-1. **One Node server with a SQLite file (chosen).** Staff share records over the hospital network, data
-   stays on the hospital's own machine, nothing to subscribe to. Needs one always-on computer and backups.
-2. **Hosted database (Supabase/Firebase).** Reachable anywhere, but puts bank details with a third party.
-3. **Browser-only page.** Simplest to host, but no shared records or real separation of approver and preparer.
+**Native PHP is the owner's decision** (it replaced a first version on Node.js): no framework, no Composer packages.
+1. **PHP with a SQLite file (chosen).** Runs in XAMPP or on PHP hosting with no database to create; data stays on the
+   hospital's own machine. SQLite is our call; the queries are plain PDO.
+2. **PHP with MySQL.** Familiar in phpMyAdmin, but needs a database, user and password set up first.
+3. **Hosted database.** Reachable anywhere, but puts bank details with a third party.
+
+The screens are plain HTML, CSS and JavaScript that call `public/api.php`.
 
 ## Open
 - Security Bank's official template has not been supplied. The column order and headings are editable in

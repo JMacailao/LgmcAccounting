@@ -1,0 +1,123 @@
+<?php
+declare(strict_types=1);
+
+const APV_FIELDS = [
+    'apv_no' => ['label' => 'APV number', 'required' => true, 'names' => ['apv no', 'apv number', 'apv', 'apv #', 'voucher no', 'voucher number']],
+    'apv_date' => ['label' => 'Date', 'required' => false, 'names' => ['date', 'apv date', 'voucher date']],
+    'doctor' => ['label' => 'Doctor', 'required' => true, 'names' => ['doctor', 'doctor name', 'physician', 'physician name', 'payee', 'name of doctor', 'name']],
+    'gross' => ['label' => 'Gross PF', 'required' => true, 'names' => ['gross pf', 'gross', 'pf', 'pf amount', 'professional fee', 'gross amount', 'amount']],
+    'deductions' => ['label' => 'Other deductions', 'required' => false, 'names' => ['other deductions', 'deductions', 'deduction', 'less']],
+    'particulars' => ['label' => 'Particulars', 'required' => false, 'names' => ['particulars', 'patient', 'patient name', 'description', 'remarks']],
+];
+const DOCTOR_FIELDS = [
+    'name' => ['label' => 'Doctor', 'required' => true, 'names' => ['doctor', 'doctor name', 'name', 'physician', 'payee']],
+    'tin' => ['label' => 'TIN', 'required' => false, 'names' => ['tin', 'tin no']],
+    'rate' => ['label' => 'Tax rate', 'required' => false, 'names' => ['tax rate', 'tax rate %', 'rate', 'ewt', 'ewt rate', 'withholding tax rate']],
+    'account_no' => ['label' => 'Account number', 'required' => false, 'names' => ['account no', 'account number', 'acct no', 'bank account', 'sb account no']],
+    'account_name' => ['label' => 'Account name', 'required' => false, 'names' => ['account name', 'acct name']],
+];
+
+function read_rows(string $bytes, string $filename): array
+{
+    if ($bytes === '') throw new UserError('This file is empty.');
+    if (preg_match('/\.csv$/i', $filename)) return parse_csv($bytes);
+    if (!preg_match('/\.xlsx$/i', $filename)) throw new UserError('Use an .xlsx or .csv file. For an older .xls file, choose Save As in Excel and pick .xlsx.');
+    return read_xlsx($bytes);
+}
+
+function parse_csv(string $text): array
+{
+    if (str_starts_with($text, "\xEF\xBB\xBF")) $text = substr($text, 3);
+    // Excel's plain "CSV" option saves names like Peña in the Windows character set.
+    if (!preg_match('//u', $text)) $text = (string) @iconv('CP1252', 'UTF-8//IGNORE', $text);
+    $first = strtok($text, "\r\n") ?: '';
+    $sep = ',';
+    foreach ([';', "\t"] as $s) if (substr_count($first, $s) > substr_count($first, $sep)) $sep = $s;
+    $rows = $row = [];
+    $cur = '';
+    $quoted = false;
+    for ($i = 0, $n = strlen($text); $i < $n; $i++) {
+        $ch = $text[$i];
+        if ($quoted) {
+            if ($ch !== '"') $cur .= $ch;
+            elseif (($text[$i + 1] ?? '') === '"') { $cur .= '"'; $i++; }
+            else $quoted = false;
+        } elseif ($ch === '"' && trim($cur) === '') { $quoted = true; $cur = ''; }
+        elseif ($ch === $sep) { $row[] = trim($cur); $cur = ''; }
+        elseif ($ch === "\n") { $row[] = trim($cur); $rows[] = $row; $row = []; $cur = ''; }
+        elseif ($ch !== "\r") $cur .= $ch;
+    }
+    if ($quoted) throw new UserError('This CSV has an unclosed quotation mark, so it can’t be read safely. Save it again from Excel.');
+    if ($cur !== '' || $row) { $row[] = trim($cur); $rows[] = $row; }
+    if (count($rows) > 20000) throw new UserError('This file has more than 20,000 rows. Split it into smaller files.');
+    return $rows;
+}
+
+function guess_columns(array $row, array $fields): array
+{
+    $heads = array_map(fn($h) => trim(preg_replace('/\s+/', ' ', preg_replace('/[._:()]/', ' ', strtolower((string) $h)))), $row);
+    $map = [];
+    foreach ($fields as $key => $f) {
+        foreach ($f['names'] as $name) {
+            foreach ($heads as $i => $h) {
+                if ($h === $name && !in_array($i, $map, true)) { $map[$key] = $i; continue 3; }
+            }
+        }
+    }
+    return $map;
+}
+
+/** Find the heading row and match columns to fields. $chosen overrides guesses: field => column index or null. */
+function match_columns(array $rows, array $fields, array $chosen = []): array
+{
+    $best = 0;
+    $bestScore = -1;
+    foreach (array_slice($rows, 0, 25) as $i => $row) {
+        $score = count(guess_columns($row, $fields)) * 100 + (count(array_filter($row, fn($v) => $v !== '')) > 1 ? 1 : 0);
+        if ($score > $bestScore) { $best = $i; $bestScore = $score; }
+    }
+    $map = guess_columns($rows[$best] ?? [], $fields);
+    $missing = [];
+    foreach ($fields as $key => $f) {
+        if (array_key_exists($key, $chosen)) {
+            if (is_int($chosen[$key]) && $chosen[$key] >= 0) $map[$key] = $chosen[$key]; else unset($map[$key]);
+        }
+        if ($f['required'] && !isset($map[$key])) $missing[] = $f['label'];
+    }
+    $headings = [];
+    foreach ($rows[$best] ?? [] as $i => $h) $headings[] = (string) $h !== '' ? (string) $h : 'Column ' . ($i + 1);
+    return ['headerRow' => $best, 'headings' => $headings, 'map' => $map, 'missing' => $missing];
+}
+
+/** Turn sheet rows into APV rows, each with its own list of problems. */
+function parse_apvs(array $rows, array $match): array
+{
+    $out = [];
+    for ($i = $match['headerRow'] + 1, $n = count($rows); $i < $n; $i++) {
+        $row = $rows[$i];
+        $at = fn(string $f) => isset($match['map'][$f]) ? $row[$match['map'][$f]] ?? '' : '';
+        if (!array_filter($row, fn($v) => $v !== '')) continue;
+        $apv = trim((string) $at('apv_no'));
+        $doctor = trim((string) $at('doctor'));
+        $gross = to_centavos($at('gross'));
+        $total = '/^(grand |sub)?\s*total\b/i';
+        if (preg_match($total, $apv)) continue;
+        if ($apv === '' && ($doctor === '' || preg_match($total, $doctor))) {
+            // Skip total and signature lines, but never drop an unexplained amount silently.
+            if ($gross && !preg_grep('/total/i', array_map('strval', $row)))
+                $out[] = ['row' => $i + 1, 'apv_no' => '', 'doctor' => '', 'gross' => $gross, 'deductions' => 0, 'apv_date' => '', 'particulars' => '', 'problems' => ['No APV number or doctor']];
+            continue;
+        }
+        $raw = $at('deductions');
+        $deductions = $raw === '' || $raw === '-' ? 0 : to_centavos($raw);
+        $date = to_date($at('apv_date'));
+        $problems = [];
+        if ($apv === '' || $apv === '#ERROR') $problems[] = 'No APV number';
+        if ($doctor === '' || $doctor === '#ERROR') $problems[] = 'No doctor';
+        if (!$gross) $problems[] = 'Gross PF isn’t a valid amount';
+        if ($deductions === null) $problems[] = 'Deductions isn’t a valid amount';
+        if ($date === null) $problems[] = 'Date isn’t readable';
+        $out[] = ['row' => $i + 1, 'apv_no' => $apv, 'doctor' => $doctor, 'gross' => $gross, 'deductions' => $deductions, 'apv_date' => $date ?? '', 'particulars' => (string) $at('particulars'), 'problems' => $problems];
+    }
+    return $out;
+}

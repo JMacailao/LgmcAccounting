@@ -31,9 +31,10 @@ const canPrepare = () => user.role !== 'approver', canApprove = () => user.role 
 
 async function api(method, path, body) {
   const raw = body instanceof Blob;
+  if (raw && body.size > 5 * 1024 * 1024) throw new Error('This file is larger than 5 MB. Split it into smaller files.');
   let r;
   try {
-    r = await fetch(`api${path}`, { method, body: body === undefined ? undefined : raw ? body : JSON.stringify(body),
+    r = await fetch(`api.php${path}`, { method, body: body === undefined ? undefined : raw ? body : JSON.stringify(body),
       headers: body === undefined ? {} : { 'Content-Type': raw ? 'application/octet-stream' : 'application/json' } });
   } catch { throw new Error('Quick Accounts can’t be reached. Check your connection and try again.'); }
   const data = await r.json().catch(() => ({}));
@@ -169,7 +170,7 @@ const pages = {
       page('Import APV', html`<section class="panel pad"><div class="fields">
           <label class="f">Department<input id="dept" list="depts" maxlength="80" autocomplete="off"><small>For example, Radiology</small></label><datalist id="depts">${depts.map((d) => html`<option value="${d}">`)}</datalist>
           <label class="f">Add to<select id="batch"><option value="">New batch</option>${open.map((b) => html`<option value="${b.id}" ${b.id === +id && 'selected'}>${b.code} (${plural(b.apvs, 'APV')})</option>`)}</select><small>One batch can hold several departments</small></label></div>
-        <label class="drop"><input type="file" accept=".xlsx,.csv">${icon('import')}<b id="fname">Choose or drop the APV file</b><span class="dim">Excel (.xlsx) or CSV, up to 10 MB</span></label></section>
+        <label class="drop"><input type="file" accept=".xlsx,.csv">${icon('import')}<b id="fname">Choose or drop the APV file</b><span class="dim">Excel (.xlsx) or CSV, up to 5 MB</span></label></section>
         <div id="preview" class="stack" aria-live="polite"></div>`);
       let file, columns = {}, seq = 0;
       const drop = $('.drop'), input = $('input[type=file]');
@@ -240,7 +241,7 @@ const pages = {
         ${open ? canPrepare() && html`<section class="panel pad"><form id="gen" class="row"><label class="f">Payment date<input type="date" name="pay_date" value="${b.pay_date || today()}" required></label></form>
           <p class="dim">Generating locks the amounts and bank details, then sends the batch for approval.</p><div><button class="primary" id="make" ${(b.problems.length > 0 || !b.payments.length) && 'disabled'}>Generate SB Excel</button></div></section>`
         : html`<section class="panel pad"><div class="row between"><div><h2>${b.status === 'approved' ? '' : 'NOT-APPROVED_'}SB_${b.code}.xlsx</h2><p class="dim">Payment date ${day(b.pay_date)} · ${b.status === 'approved' ? 'Approved and ready for the bank' : 'Marked “not approved” until an approver signs off'}</p></div>
-          <div class="row">${b.status === 'generated' && canPrepare() && html`<button id="reopen">Edit Again</button>`}<a class="btn ${b.status === 'approved' ? 'primary' : ''}" href="api/batches/${b.id}/file" download>${b.status === 'approved' ? 'Download File' : 'Download Copy'}</a></div></div></section>`}
+          <div class="row">${b.status === 'generated' && canPrepare() && html`<button id="reopen">Edit Again</button>`}<a class="btn ${b.status === 'approved' ? 'primary' : ''}" href="api.php/batches/${b.id}/file" download>${b.status === 'approved' ? 'Download File' : 'Download Copy'}</a></div></div></section>`}
         ${summary(b.totals)}${paymentTable(b)}`, html`${picker}${b.status === 'generated' && html`<a class="btn primary" href="#/approval/${b.id}">Go to Approval</a>`}`);
       bindFixes();
       act($('#make'), async () => {
@@ -264,7 +265,7 @@ const pages = {
         ${wait && !b.can_approve && html`<div class="note">${canApprove() ? 'You helped prepare this batch, so someone else needs to approve it.' : 'Waiting for an approver. Your account prepares batches and can’t approve them.'}</div>`}
         ${summary(b.totals)}${paymentTable(b)}
         <section class="panel"><header><h2>APVs in this batch</h2><span class="dim">${plural(b.apvs.length, 'APV')}</span></header><div class="scroll"><table><thead><tr><th>Department<th>APV number<th>Doctor<th class="num">Gross PF<th class="num">Rate<th class="num">Net</tr></thead><tbody>${b.apvs.map((a) => html`<tr><td>${a.department}<td class="nowrap">${a.apv_no}<td>${a.doctor}<td class="num">${money(a.gross)}<td class="num">${pct(a.rate_bp)}<td class="num">${money(a.net)}</tr>`)}</tbody></table></div></section>${history(b.events)}`,
-      html`${picker}${wait && canApprove() && html`<button id="ret">Return</button>`}${b.can_approve && html`<button class="primary" id="ok">Approve</button>`}${b.status === 'approved' && html`<a class="btn primary" href="api/batches/${b.id}/file" download>Download File</a>`}`);
+      html`${picker}${wait && canApprove() && html`<button id="ret">Return</button>`}${b.can_approve && html`<button class="primary" id="ok">Approve</button>`}${b.status === 'approved' && html`<a class="btn primary" href="api.php/batches/${b.id}/file" download>Download File</a>`}`);
       const ok = $('#ok'), ret = $('#ret');
       if (ok) ok.onclick = () => sheet({ title: `Approve ${b.code}?`, body: html`<p>₱${money(b.totals.net)} to ${plural(b.payments.length, 'doctor')}. The batch can’t be changed after approval.</p>`, action: 'Approve', submit: async () => { await api('POST', `/batches/${b.id}/approve`, { revision: b.revision }); toast('Batch approved'); stay(); } });
       if (ret) ret.onclick = () => sheet({ title: `Return ${b.code}?`, body: html`<label class="f">What needs to change?<textarea name="reason" rows="3" maxlength="500" required></textarea></label>`, action: 'Return', submit: async (v) => { await api('POST', `/batches/${b.id}/return`, { ...v, revision: b.revision }); toast('Batch returned to the preparer'); stay(); } });
