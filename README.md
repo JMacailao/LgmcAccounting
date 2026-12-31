@@ -4,6 +4,11 @@ Pays doctors' professional fees (PF): **Start → Import APV → Auto Compute �
 
 Native PHP: no framework, no Composer, no database to set up.
 
+## Just try it
+
+Open `quick-accounts-test.html` in a browser. It needs no PHP, database or sign-in; data stays in that browser.
+Use it for testing with made-up data, not for real payments. It is built from `public/` and `demo/local.js` by `php demo/build.php`.
+
 ## Run it with XAMPP
 
 1. Install XAMPP with PHP 8.1 or later.
@@ -28,6 +33,11 @@ php -S localhost:3000 -t public
 - **Backups:** stop Apache and copy the `data/` folder regularly.
 
 Try it with the made-up files in `samples/`: import `doctors.csv` under Doctors, then the APV files.
+
+## APV files
+
+The Cash Professional Fees report (`FMS_ADHOC_PrintCashPF.xlsx`) can be imported as it is. Each document number and doctor
+is one APV. Rows that already show a paid amount are held back. Never put real reports in this repository: they name patients.
 
 ## Files
 

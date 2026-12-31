@@ -42,6 +42,7 @@ svg.i { width: 20px; height: 20px; flex: none; fill: none; stroke: currentColor;
 .nav .n { margin-left: auto; min-width: 20px; text-align: center; font-size: .75rem; font-variant-numeric: tabular-nums; color: var(--dim); }
 .nav[aria-current] .n { color: #fff; }
 .me { margin-top: auto; padding: 12px 10px 0; display: flex; align-items: center; justify-content: space-between; gap: 8px; }
+.me.test { display: grid; gap: 10px; justify-content: stretch; font-size: .8125rem; }
 .me div { min-width: 0; overflow-wrap: anywhere; }
 main { min-width: 0; padding: 0 28px 48px; outline: none; }
 .bar { position: sticky; top: 0; z-index: 10; display: flex; align-items: center; gap: 12px; flex-wrap: wrap; margin: 0 -28px 20px; padding: 14px 28px; background: color-mix(in srgb, var(--bg) 84%, transparent); backdrop-filter: blur(20px) saturate(1.6); border-bottom: 1px solid var(--line); }
@@ -86,6 +87,9 @@ tfoot td { font-weight: 600; border-top: 1px solid var(--line); border-bottom: 0
 .num { text-align: right; font-variant-numeric: tabular-nums; white-space: nowrap; }
 .nowrap { white-space: nowrap; }
 td input.num { width: 116px; }
+.grp th, .grp td { background: var(--fill); font-weight: 600; }
+.grp th { font-size: .875rem; color: var(--text); white-space: normal; }
+.grp th span { font-weight: 400; }
 .empty { padding: 44px 20px; text-align: center; display: grid; gap: 8px; justify-items: center; }
 .empty p { max-width: 46ch; color: var(--dim); }
 .empty .btn, .empty button { margin-top: 8px; }

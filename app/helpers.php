@@ -43,10 +43,21 @@ function pesos(int $centavos): string
     return ($centavos < 0 ? '-' : '') . intdiv(abs($centavos), 100) . '.' . str_pad((string) (abs($centavos) % 100), 2, '0', STR_PAD_LEFT);
 }
 
+/** "Cruz, Ana, MD - Surgeon" is a role on one bill, not part of the name. */
+function without_role(string $name): string
+{
+    return trim(preg_replace('/\b(M\.?\s?D\.?|R\.?\s?N\.?)\s*[-–]\s*[\p{L} ]+$/iu', '$1', trim($name)));
+}
+/** The name without MD or RN, for the bank. */
+function without_title(string $name): string
+{
+    return trim(preg_replace('/[\s,]+(M\.?\s?D\.?|R\.?\s?N\.?)$/iu', '', without_role($name)));
+}
+
 /** "Dr. María Santos, MD" and "SANTOS, MARIA" are the same person. */
 function name_key(string $name): string
 {
-    $s = strtr($name, [
+    $s = strtr(without_role($name), [
         'á' => 'A', 'à' => 'A', 'â' => 'A', 'ä' => 'A', 'ã' => 'A', 'Á' => 'A', 'À' => 'A', 'Â' => 'A', 'Ä' => 'A', 'Ã' => 'A',
         'é' => 'E', 'è' => 'E', 'ê' => 'E', 'ë' => 'E', 'É' => 'E', 'È' => 'E', 'Ê' => 'E', 'Ë' => 'E',
         'í' => 'I', 'ì' => 'I', 'î' => 'I', 'ï' => 'I', 'Í' => 'I', 'Ì' => 'I', 'Î' => 'I', 'Ï' => 'I',
@@ -57,7 +68,7 @@ function name_key(string $name): string
     $s = preg_replace('/\p{Mn}+/u', '', $s);
     $s = preg_replace('/\bM\.\s?D\b\.?/', ' ', strtoupper($s));
     $words = preg_split('/[^A-Z0-9]+/', $s, -1, PREG_SPLIT_NO_EMPTY);
-    $words = array_diff($words, ['DR', 'DRA', 'MD']);
+    $words = array_diff($words, ['DR', 'DRA', 'MD', 'RN']);
     sort($words, SORT_STRING);
     return implode(' ', $words);
 }

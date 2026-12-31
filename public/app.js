@@ -21,17 +21,19 @@ const icons = {
   excel: '<rect x="3" y="4" width="18" height="16" rx="2"/><path d="M3 10h18M3 15h18M10 4v16"/>',
   approval: '<circle cx="12" cy="12" r="9"/><path d="m8 12.5 3 3 5.5-6.5"/>',
   doctors: '<circle cx="12" cy="8" r="4"/><path d="M4 20c.8-4 4-6 8-6s7.200 2 8 6"/>',
-  settings: '<path d="M4 7h9m5 0h2M4 17h2m5 0h9"/><circle cx="15.500" cy="7" r="2.500"/><circle cx="8.500" cy="17" r="2.500"/>',
+  options: '<path d="M4 7h9m5 0h2M4 17h2m5 0h9"/><circle cx="15.500" cy="7" r="2.500"/><circle cx="8.500" cy="17" r="2.500"/>',
   side: '<rect x="3" y="4" width="18" height="16" rx="3"/><path d="M9 4v16"/>',
 };
 const icon = (n) => new Safe(`<svg class="i" viewBox="0 0 24 24" aria-hidden="true">${icons[n]}</svg>`);
 
 let user = null, renderId = 0;
+const local = window.qaLocal; // set only in the browser-only test version (demo/)
 const canPrepare = () => user.role !== 'approver', canApprove = () => user.role !== 'preparer';
 
 async function api(method, path, body) {
   const raw = body instanceof Blob;
   if (raw && body.size > 5 * 1024 * 1024) throw new Error('This file is larger than 5 MB. Split it into smaller files.');
+  if (local) return local.call(method, path, body);
   let r;
   try {
     r = await fetch(`api.php${path}`, { method, body: body === undefined ? undefined : raw ? body : JSON.stringify(body),
@@ -96,16 +98,26 @@ const FLOW = [
   ['excel', 'Generate SB Excel', 'Create the Security Bank file'],
   ['approval', 'Approval', 'Approve the batch or return it'],
 ];
+const ROLES = { admin: 'Administrator', preparer: 'Preparer', approver: 'Approver' };
 function shell() {
-  const link = ([k, l]) => html`<a class="nav" href="#/${k}" data-nav="${k}">${icon(k)}${l}<span class="n"></span></a>`;
+  const link = ([k, l]) => html`<a class="nav" href="#${k}" data-nav="${k}">${icon(k)}${l}<span class="n"></span></a>`;
   $('#root').innerHTML = html`<div class="shell"><nav class="side" id="side" aria-label="Main">
       <div class="brand"><img src="icon.svg" alt="">Quick Accounts</div>
       ${link(['start', 'Start'])}<div class="group">PF payment</div>${FLOW.map(link)}
-      <div class="group">Manage</div>${link(['doctors', 'Doctors'])}${user.role === 'admin' && link(['settings', 'Settings'])}
-      <div class="me"><div><b>${user.name}</b><br><span class="dim">${{ admin: 'Administrator', preparer: 'Preparer', approver: 'Approver' }[user.role]}</span></div><button class="plain" id="out">Sign Out</button></div>
+      <div class="group">Manage</div>${link(['doctors', 'Doctors'])}${user.role === 'admin' && link(['options', 'Settings'])}
+      ${local ? html`<div class="me test"><p class="dim">Test version. Data stays in this browser, so use made-up data only.</p><label class="f">Testing as<select id="who">${local.people.map((p) => html`<option value="${p.id}" ${p.id === user.id && 'selected'}>${ROLES[p.role]}</option>`)}</select></label><button id="reset">Reset Test Data</button></div>` : html`<div class="me"><div><b>${user.name}</b><br><span class="dim">${ROLES[user.role]}</span></div><button class="plain" id="out">Sign Out</button></div>`}
     </nav><div class="scrim"></div><main tabindex="-1"></main></div>`;
   act($('#out'), async () => { await api('POST', '/logout', {}); user = null; location.hash = ''; boot(); });
   $('.scrim').onclick = closeSide;
+  if (!local) return;
+  $('#who').onchange = (e) => { local.be(e.target.value); boot(); };
+  $('#reset').onclick = () => sheet({ title: 'Reset test data?', body: html`<p>All batches are removed and the sample doctors come back.</p>`, action: 'Reset', danger: true, submit: async () => { local.reset(); location.hash = '#start'; route(); } });
+  $('main').addEventListener('click', (e) => {
+    const a = e.target.closest('a[download]');
+    if (!a) return;
+    e.preventDefault();
+    local.download(+a.getAttribute('href').split('/')[2]).catch((x) => toast(x.message));
+  });
 }
 const narrow = matchMedia('(max-width: 860px)');
 function syncToggle() {
@@ -128,13 +140,21 @@ function page(title, body, actions) {
 const STATUS = { draft: ['Draft', ''], returned: ['Returned', 'red'], generated: ['Waiting for approval', 'orange'], approved: ['Approved', 'green'] };
 const badge = (s) => html`<span class="badge ${STATUS[s][1]}">${STATUS[s][0]}</span>`;
 const empty = (title, text, action) => html`<div class="panel empty"><h2>${title}</h2><p>${text}</p>${action}</div>`;
-const importBtn = () => canPrepare() && html`<a class="btn primary" href="#/import">Import APV</a>`;
+const importBtn = () => canPrepare() && html`<a class="btn primary" href="#import">Import APV</a>`;
 const summary = (t) => html`<dl class="panel sum">${[['Gross PF', t.gross], ['Withholding tax', t.tax], ['Other deductions', t.deductions], ['Net to pay', t.net]].map(([k, v]) => html`<div><dt>${k}</dt><dd>${v == null ? '–' : `₱${money(v)}`}</dd></div>`)}</dl>`;
 const history = (events) => html`<section class="panel"><header><h2>History</h2></header><ul class="log">${events.map((e) => html`<li><span>${e.action[0].toUpperCase() + e.action.slice(1)} by ${e.user}${e.detail && html` <span class="dim">· ${e.detail}</span>`}</span><span class="dim nowrap">${when(e.at)}</span></li>`)}</ul></section>`;
 const paymentTable = (b) => html`<section class="panel"><header><h2>Payments</h2><span class="dim">${plural(b.payments.length, 'doctor')}</span></header><div class="scroll"><table>
   <thead><tr><th>Doctor<th>Account number<th>Account name<th class="num">Gross PF<th class="num">Tax<th class="num">Deductions<th class="num">Net</tr></thead>
   <tbody>${b.payments.map((p) => html`<tr><td>${p.doctor}<td class="nowrap">${p.account_no || html`<span class="badge red">Missing</span>`}<td>${p.account_name}<td class="num">${money(p.gross)}<td class="num">${money(p.tax)}<td class="num">${money(p.deductions)}<td class="num">${money(p.net)}</tr>`)}</tbody>
   <tfoot><tr><td colspan="3">Total<td class="num">${money(b.totals.gross)}<td class="num">${money(b.totals.tax)}<td class="num">${money(b.totals.deductions)}<td class="num">${money(b.totals.net)}</tr></tfoot></table></div></section>`;
+
+/** Every patient, grouped under the doctor being paid. */
+function apvTable(b, edit) {
+  const groups = b.payments.map((p) => ({ p, apvs: b.apvs.filter((a) => a.doctor_id === p.doctor_id) }));
+  return html`<div class="scroll"><table><thead><tr><th>Patient<th>APV number<th>Date<th>Department<th class="num">Gross PF<th class="num">Rate<th class="num">Tax<th class="num">Deductions<th class="num">Net${edit && html`<th><span class="dim">Remove</span>`}</tr></thead>
+    ${groups.map(({ p, apvs }) => html`<tbody><tr class="grp"><th scope="rowgroup" colspan="4">${p.doctor} <span class="dim">${plural(new Set(apvs.map((a) => a.particulars || a.apv_no)).size, 'patient')}</span></th><td class="num">${money(p.gross)}<td class="num">${pct(p.rate_bp)}<td class="num">${money(p.tax)}<td class="num">${money(p.deductions)}<td class="num">${money(p.net)}${edit && html`<td>`}</tr>
+      ${apvs.map((a) => html`<tr><td>${a.particulars || '–'}<td class="nowrap">${a.apv_no}<td class="nowrap">${day(a.apv_date)}<td>${a.department}<td class="num">${money(a.gross)}<td class="num">${pct(a.rate_bp)}<td class="num">${money(a.tax)}<td class="num">${edit ? html`<input class="num" inputmode="decimal" data-ded="${a.id}" value="${money(a.deductions)}" aria-label="Deductions for APV ${a.apv_no}, ${p.doctor}">` : money(a.deductions)}<td class="num">${money(a.net)}${edit && html`<td><button class="plain danger" data-rm="${a.id}" data-no="${a.apv_no}" aria-label="Remove APV ${a.apv_no}, ${p.doctor}">Remove</button>`}</tr>`)}</tbody>`)}</table></div>`;
+}
 
 /** Load the batch in the address, or the most relevant one for this step. */
 async function pickBatch(step, id, statuses) {
@@ -144,7 +164,15 @@ async function pickBatch(step, id, statuses) {
   return { batch: await api('GET', `/batches/${id || chosen.id}`),
     picker: html`<select id="pick" aria-label="Batch" data-step="${step}">${list.map((b) => html`<option value="${b.id}" ${b.id === chosen?.id && 'selected'}>${b.code} – ${STATUS[b.status][0]}</option>`)}</select>` };
 }
-const problemsNote = (b) => b.problems.length > 0 && html`<div class="note red" role="group" aria-label="Problems"><b>Fix these before generating the file</b><ul>${b.problems.map((p) => html`<li>${p.doctor}: ${p.problem.toLowerCase()} ${canPrepare() && !p.problem.startsWith('Nothing') && html`<button class="plain" data-fix="${p.doctor_id}" aria-label="Edit ${p.doctor}">Edit Doctor</button>`}</li>`)}</ul></div>`;
+function problemsNote(b) {
+  if (!b.problems.length) return false;
+  const by = new Map();
+  for (const p of b.problems) by.set(p.doctor_id, { ...p, list: [...(by.get(p.doctor_id)?.list ?? []), p.problem.toLowerCase()] });
+  const items = [...by.values()];
+  const list = html`<ul>${items.map((p) => html`<li>${p.doctor}: ${p.list.join(', ')} ${canPrepare() && p.list.some((x) => x.startsWith('no ')) && html`<button class="plain" data-fix="${p.doctor_id}" aria-label="Edit ${p.doctor}">Edit Doctor</button>`}</li>`)}</ul>`;
+  return html`<div class="note red" role="group" aria-label="Problems"><b>${plural(items.length, 'doctor')} to fix before generating the file</b>
+    ${items.length > 5 ? html`<span>Fill them all in at once by importing your doctors list on the <a href="#doctors">Doctors</a> page, or edit them here.</span><details><summary>Show doctors</summary>${list}</details>` : list}</div>`;
+}
 const returnedNote = (b) => b.status === 'returned' && html`<div class="note red"><b>Returned by the approver</b><span>${b.return_reason}</span></div>`;
 function bindFixes() {
   $$('[data-fix]').forEach((x) => act(x, async () => doctorSheet((await api('GET', '/doctors')).find((d) => d.id === +x.dataset.fix))));
@@ -156,21 +184,22 @@ const pages = {
     const list = await api('GET', '/batches');
     const next = (b) => ({ draft: ['compute', 'Compute'], returned: ['compute', 'Correct'], generated: ['approval', canApprove() ? 'Review' : 'View'], approved: ['excel', 'View File'] })[b.status];
     return () => page('Start', html`
-      <ol class="flow">${FLOW.map(([k, l, d]) => html`<li><a href="#/${k}">${icon(k)}<b>${l}</b><span>${d}</span></a></li>`)}</ol>
+      <ol class="flow">${FLOW.map(([k, l, d]) => html`<li><a href="#${k}">${icon(k)}<b>${l}</b><span>${d}</span></a></li>`)}</ol>
       ${list.length ? html`<section class="panel"><header><h2>Batches</h2></header><div class="scroll"><table><thead><tr><th>Batch<th>Status<th>Departments<th class="num">APVs<th class="num">Net to pay<th><span class="dim">Next</span></tr></thead>
-        <tbody>${list.map((b) => html`<tr><td class="nowrap"><b>${b.code}</b><td>${badge(b.status)}<td>${b.departments.join(', ') || '–'}<td class="num">${b.apvs}<td class="num">${money(b.totals.net)}<td><a class="btn" href="#/${next(b)[0]}/${b.id}" aria-label="${next(b)[1]} ${b.code}">${next(b)[1]}</a></tr>`)}</tbody></table></div></section>`
-      : empty('No batches yet', 'Add your doctors with their tax rates and bank accounts, then import an APV file to start a batch.', canPrepare() && html`<a class="btn" href="#/doctors">Add Doctors</a>`)}`, importBtn());
+        <tbody>${list.map((b) => html`<tr><td class="nowrap"><b>${b.code}</b><td>${badge(b.status)}<td>${b.departments.join(', ') || '–'}<td class="num">${b.apvs}<td class="num">${money(b.totals.net)}<td><a class="btn" href="#${next(b)[0]}-${b.id}" aria-label="${next(b)[1]} ${b.code}">${next(b)[1]}</a></tr>`)}</tbody></table></div></section>`
+      : empty('No batches yet', 'Add your doctors with their tax rates and bank accounts, then import an APV file to start a batch.', canPrepare() && html`<a class="btn" href="#doctors">Add Doctors</a>`)}`, importBtn());
   },
 
   async import(id) {
-    if (!canPrepare()) return () => page('Import APV', empty('Only preparers can import', 'Your account reviews batches. Open Approval to see what’s waiting.', html`<a class="btn" href="#/approval">Open Approval</a>`));
+    if (!canPrepare()) return () => page('Import APV', empty('Only preparers can import', 'Your account reviews batches. Open Approval to see what’s waiting.', html`<a class="btn" href="#approval">Open Approval</a>`));
     const [list, depts] = await Promise.all([api('GET', '/batches'), api('GET', '/departments')]);
     const open = list.filter((b) => ['draft', 'returned'].includes(b.status));
     return () => {
       page('Import APV', html`<section class="panel pad"><div class="fields">
           <label class="f">Department<input id="dept" list="depts" maxlength="80" autocomplete="off"><small>For example, Radiology</small></label><datalist id="depts">${depts.map((d) => html`<option value="${d}">`)}</datalist>
           <label class="f">Add to<select id="batch"><option value="">New batch</option>${open.map((b) => html`<option value="${b.id}" ${b.id === +id && 'selected'}>${b.code} (${plural(b.apvs, 'APV')})</option>`)}</select><small>One batch can hold several departments</small></label></div>
-        <label class="drop"><input type="file" accept=".xlsx,.csv">${icon('import')}<b id="fname">Choose or drop the APV file</b><span class="dim">Excel (.xlsx) or CSV, up to 5 MB</span></label></section>
+        <label class="drop"><input type="file" accept=".xlsx,.csv">${icon('import')}<b id="fname">Choose or drop the APV file</b><span class="dim">Excel (.xlsx) or CSV, up to 5 MB</span></label>
+        ${local && html`<div class="row"><span class="dim">No file yet? Try a sample:</span>${local.samples.map((x, i) => html`<button data-sample="${i}">${x.dept}</button>`)}</div>`}</section>
         <div id="preview" class="stack" aria-live="polite"></div>`);
       let file, columns = {}, seq = 0;
       const drop = $('.drop'), input = $('input[type=file]');
@@ -186,27 +215,32 @@ const pages = {
       reloadPreview = () => file && $('#preview') ? load() : null;
       const take = (f) => { if (f) { file = f; columns = {}; load(); } };
       input.onchange = () => take(input.files[0]);
+      $$('[data-sample]').forEach((x) => { x.onclick = () => { const p = local.samples[x.dataset.sample]; $('#dept').value = p.dept; take(p.file()); }; });
       drop.ondragover = (e) => { e.preventDefault(); drop.classList.add('over'); };
       drop.ondragleave = () => drop.classList.remove('over');
       drop.ondrop = (e) => { e.preventDefault(); drop.classList.remove('over'); take(e.dataTransfer.files[0]); };
       function show(r) {
         const ready = r.items.filter((i) => !i.problems.length), bad = r.items.length - ready.length;
+        const names = [...new Set(r.items.filter((i) => i.unknown).map((i) => i.doctor))], read = r.items.reduce((s, i) => s + (i.gross ?? 0), 0);
         $('#preview').innerHTML = html`
-          <details class="panel" ${r.missing.length > 0 && 'open'}><summary>Match columns</summary><div class="pad"><div class="fields">${r.fields.map((f) => html`<label class="f">${f.label}${f.required && ' (required)'}<select data-col="${f.key}"><option value="">Not in this file</option>${r.headings.map((h, i) => html`<option value="${i}" ${r.map[f.key] === i && 'selected'}>${h}</option>`)}</select></label>`)}</div></div></details>
+          <details class="panel" ${r.missing.length > 0 && 'open'}><summary>Match columns</summary><div class="pad"><div class="fields">${r.fields.map((f) => html`<label class="f">${f.label}${f.required && ' (required)'}<select data-col="${f.key}"><option value="">Not in this file</option>${r.headings.map((h, i) => h && html`<option value="${i}" ${r.map[f.key] === i && 'selected'}>${h}</option>`)}</select></label>`)}</div></div></details>
           ${r.missing.length ? html`<div class="note red">Choose the column for: ${r.missing.join(', ')}.</div>`
           : !r.items.length ? empty('No APVs found', 'This file has headings but no APV rows under them. Check the column matches or choose another file.')
-          : html`<section class="panel"><header><h2>${ready.length} of ${plural(r.items.length, 'row')} ready</h2><button class="primary" id="go" ${!ready.length && 'disabled'}>Import ${plural(ready.length, 'APV')}</button></header>
+          : html`${names.length > 0 && html`<div class="note"><b>${plural(names.length, 'doctor')} not in your list yet</b><span>Add them now, then fill in their tax rates and bank accounts before generating the file.</span><div><button id="addall">Add ${plural(names.length, 'Doctor')}</button></div></div>`}
+            ${r.report_total != null && (r.report_total === read ? html`<div class="note green">All rows add up to the report’s total of ₱${money(read)}.</div>` : html`<div class="note red">The rows add up to ₱${money(read)}, but the report’s total is ₱${money(r.report_total)}. Check the file before importing.</div>`)}
+            <section class="panel"><header><h2>${ready.length} of ${plural(r.items.length, 'row')} ready</h2><button class="primary" id="go" ${!ready.length && 'disabled'}>Import ${plural(ready.length, 'APV')}</button></header>
             ${bad > 0 && html`<p class="pad dim">Rows with a problem won’t be imported. Fix them and import the file again; rows already imported are skipped.</p>`}
-            <div class="scroll"><table><thead><tr><th>Row<th>APV number<th>Date<th>Doctor<th class="num">Gross PF<th class="num">Deductions<th>Status</tr></thead><tbody>${r.items.map((i) => html`<tr><td>${i.row}<td class="nowrap">${i.apv_no || '–'}<td class="nowrap">${day(i.apv_date)}<td>${i.doctor || '–'}<td class="num">${money(i.gross)}<td class="num">${money(i.deductions)}<td><div class="row">${i.problems.length ? i.problems.map((p) => html`<span class="badge red">${p}</span>`) : html`<span class="badge green">Ready</span>`}${i.unknown && html`<button data-add="${i.doctor}" aria-label="Add ${i.doctor}">Add Doctor</button>`}</div></tr>`)}</tbody>
-            <tfoot><tr><td colspan="4">Ready to import<td class="num">${money(ready.reduce((s, i) => s + i.gross, 0))}<td class="num">${money(ready.reduce((s, i) => s + i.deductions, 0))}<td></tr></tfoot></table></div></section>`}`;
+            <div class="scroll"><table><thead><tr><th>Row<th>APV number<th>Date<th>Doctor<th>Patient<th class="num">Gross PF<th class="num">Deductions<th>Status</tr></thead><tbody>${r.items.map((i) => html`<tr><td>${i.row}<td class="nowrap">${i.apv_no || '–'}<td class="nowrap">${day(i.apv_date)}<td>${i.doctor || '–'}<td>${i.particulars || '–'}<td class="num">${money(i.gross)}<td class="num">${money(i.deductions)}<td><div class="row">${i.problems.length ? i.problems.map((p) => html`<span class="badge red">${p}</span>`) : html`<span class="badge green">Ready</span>`}${i.unknown && html`<button data-add="${i.doctor}" aria-label="Add ${i.doctor}">Add Doctor</button>`}</div></tr>`)}</tbody>
+            <tfoot><tr><td colspan="5">Ready to import<td class="num">${money(ready.reduce((s, i) => s + i.gross, 0))}<td class="num">${money(ready.reduce((s, i) => s + i.deductions, 0))}<td></tr></tfoot></table></div></section>`}`;
         $$('[data-col]').forEach((s) => { s.onchange = () => { columns = Object.fromEntries($$('[data-col]').map((x) => [x.dataset.col, x.value === '' ? null : +x.value])); load(); }; });
         $$('[data-add]').forEach((b) => { b.onclick = () => doctorSheet({ name: b.dataset.add }); });
+        act($('#addall'), async () => { const x = await api('POST', '/doctors/names', { names }); toast(`${plural(x.added, 'doctor')} added`); await load(); });
         act($('#go'), async () => {
           const department = $('#dept').value.trim();
           if (!department) { $('#dept').focus(); throw new Error('Enter the department first.'); }
           const res = await api('POST', `/import?${q({ filename: file.name, columns: JSON.stringify(columns), department, batch: $('#batch').value, expected: ready.length })}`, file);
           toast(`${plural(res.imported, 'APV')} imported and computed`);
-          location.hash = `#/compute/${res.batch}`;
+          location.hash = `#compute-${res.batch}`;
         });
       }
     };
@@ -217,18 +251,17 @@ const pages = {
     if (!b) return () => page('Auto Compute', empty('Nothing to compute', 'Import an APV file and the tax and net PF are worked out for you.', importBtn()));
     const edit = canPrepare() && ['draft', 'returned'].includes(b.status);
     return () => {
-      page('Auto Compute', html`<div class="row between"><div class="row"><h2>${b.code}</h2>${badge(b.status)}</div>${edit && html`<div class="row"><button class="plain danger" id="del">Delete Batch</button><a class="btn" href="#/import/${b.id}">Add Another Department</a></div>`}</div>
+      page('Auto Compute', html`<div class="row between"><div class="row"><h2>${b.code}</h2>${badge(b.status)}</div>${edit && html`<div class="row"><button class="plain danger" id="del">Delete Batch</button><a class="btn" href="#import-${b.id}">Add Another Department</a></div>`}</div>
         ${returnedNote(b)}${problemsNote(b)}${summary(b.totals)}
-        <section class="panel"><header><h2>APVs</h2><span class="dim">Net = gross PF − tax − deductions</span></header>${b.apvs.length ? html`<div class="scroll"><table><thead><tr><th>Department<th>APV number<th>Doctor<th class="num">Gross PF<th class="num">Rate<th class="num">Tax<th class="num">Deductions<th class="num">Net${edit && html`<th><span class="dim">Remove</span>`}</tr></thead>
-          <tbody>${b.apvs.map((a) => html`<tr><td>${a.department}<td class="nowrap">${a.apv_no}<td>${a.doctor}${a.particulars && html`<br><span class="dim">${a.particulars}</span>`}<td class="num">${money(a.gross)}<td class="num">${pct(a.rate_bp)}<td class="num">${money(a.tax)}<td class="num">${edit ? html`<input class="num" inputmode="decimal" data-ded="${a.id}" value="${money(a.deductions)}" aria-label="Deductions for APV ${a.apv_no}">` : money(a.deductions)}<td class="num">${money(a.net)}${edit && html`<td><button class="plain danger" data-rm="${a.id}" data-no="${a.apv_no}" aria-label="Remove APV ${a.apv_no}">Remove</button>`}</tr>`)}</tbody></table></div>` : html`<p class="pad dim">This batch has no APVs left.</p>`}</section>${history(b.events)}`,
-      html`${picker}${b.apvs.length > 0 && html`<a class="btn primary" href="#/excel/${b.id}">Continue to SB Excel</a>`}`);
+        <section class="panel"><header><h2>Doctors and patients</h2><span class="dim">Net = gross PF − tax − deductions</span></header>${b.apvs.length ? apvTable(b, edit) : html`<p class="pad dim">This batch has no APVs left.</p>`}</section>${history(b.events)}`,
+      html`${picker}${b.apvs.length > 0 && html`<a class="btn primary" href="#excel-${b.id}">Continue to SB Excel</a>`}`);
       bindFixes();
       $$('[data-ded]').forEach((i) => { i.onchange = async () => {
         try { await api('PATCH', `/apvs/${i.dataset.ded}`, { deductions: i.value }); await route(true); } catch (e) { i.value = i.defaultValue; toast(e.message); }
       }; });
       $$('[data-rm]').forEach((x) => { x.onclick = () => sheet({ title: `Remove APV ${x.dataset.no}?`, body: html`<p>It leaves this batch and can be imported again later.</p>`, action: 'Remove', danger: true, submit: async () => { await api('DELETE', `/apvs/${x.dataset.rm}`); route(true); } }); });
       const del = $('#del');
-      if (del) del.onclick = () => sheet({ title: `Delete ${b.code}?`, body: html`<p>Its ${plural(b.apvs.length, 'APV')} will be removed. You can’t undo this, but the files can be imported again.</p>`, action: 'Delete', danger: true, submit: async () => { await api('DELETE', `/batches/${b.id}`); location.hash = '#/start'; } });
+      if (del) del.onclick = () => sheet({ title: `Delete ${b.code}?`, body: html`<p>Its ${plural(b.apvs.length, 'APV')} will be removed. You can’t undo this, but the files can be imported again.</p>`, action: 'Delete', danger: true, submit: async () => { await api('DELETE', `/batches/${b.id}`); location.hash = '#start'; } });
     };
   },
 
@@ -242,15 +275,15 @@ const pages = {
           <p class="dim">Generating locks the amounts and bank details, then sends the batch for approval.</p><div><button class="primary" id="make" ${(b.problems.length > 0 || !b.payments.length) && 'disabled'}>Generate SB Excel</button></div></section>`
         : html`<section class="panel pad"><div class="row between"><div><h2>${b.status === 'approved' ? '' : 'NOT-APPROVED_'}SB_${b.code}.xlsx</h2><p class="dim">Payment date ${day(b.pay_date)} · ${b.status === 'approved' ? 'Approved and ready for the bank' : 'Marked “not approved” until an approver signs off'}</p></div>
           <div class="row">${b.status === 'generated' && canPrepare() && html`<button id="reopen">Edit Again</button>`}<a class="btn ${b.status === 'approved' ? 'primary' : ''}" href="api.php/batches/${b.id}/file" download>${b.status === 'approved' ? 'Download File' : 'Download Copy'}</a></div></div></section>`}
-        ${summary(b.totals)}${paymentTable(b)}`, html`${picker}${b.status === 'generated' && html`<a class="btn primary" href="#/approval/${b.id}">Go to Approval</a>`}`);
+        ${summary(b.totals)}${paymentTable(b)}`, html`${picker}${b.status === 'generated' && html`<a class="btn primary" href="#approval-${b.id}">Go to Approval</a>`}`);
       bindFixes();
       act($('#make'), async () => {
         if (!$('#gen').reportValidity()) return;
         await api('POST', `/batches/${b.id}/generate`, { revision: b.revision, pay_date: $('#gen').pay_date.value });
         toast('File generated and sent for approval');
-        if (location.hash === `#/excel/${b.id}`) await route(); else location.hash = `#/excel/${b.id}`;
+        if (location.hash === `#excel-${b.id}`) await route(); else location.hash = `#excel-${b.id}`;
       });
-      act($('#reopen'), async () => { await api('POST', `/batches/${b.id}/reopen`, {}); location.hash = `#/compute/${b.id}`; });
+      act($('#reopen'), async () => { await api('POST', `/batches/${b.id}/reopen`, {}); location.hash = `#compute-${b.id}`; });
     };
   },
 
@@ -264,12 +297,12 @@ const pages = {
         ${b.status === 'draft' && html`<div class="note">This batch isn’t ready for approval. Its Security Bank file hasn’t been generated yet.</div>`}
         ${wait && !b.can_approve && html`<div class="note">${canApprove() ? 'You helped prepare this batch, so someone else needs to approve it.' : 'Waiting for an approver. Your account prepares batches and can’t approve them.'}</div>`}
         ${summary(b.totals)}${paymentTable(b)}
-        <section class="panel"><header><h2>APVs in this batch</h2><span class="dim">${plural(b.apvs.length, 'APV')}</span></header><div class="scroll"><table><thead><tr><th>Department<th>APV number<th>Doctor<th class="num">Gross PF<th class="num">Rate<th class="num">Net</tr></thead><tbody>${b.apvs.map((a) => html`<tr><td>${a.department}<td class="nowrap">${a.apv_no}<td>${a.doctor}<td class="num">${money(a.gross)}<td class="num">${pct(a.rate_bp)}<td class="num">${money(a.net)}</tr>`)}</tbody></table></div></section>${history(b.events)}`,
+        <section class="panel"><header><h2>Doctors and patients</h2><span class="dim">${plural(b.apvs.length, 'APV')}</span></header>${apvTable(b, false)}</section>${history(b.events)}`,
       html`${picker}${wait && canApprove() && html`<button id="ret">Return</button>`}${b.can_approve && html`<button class="primary" id="ok">Approve</button>`}${b.status === 'approved' && html`<a class="btn primary" href="api.php/batches/${b.id}/file" download>Download File</a>`}`);
       const ok = $('#ok'), ret = $('#ret');
       if (ok) ok.onclick = () => sheet({ title: `Approve ${b.code}?`, body: html`<p>₱${money(b.totals.net)} to ${plural(b.payments.length, 'doctor')}. The batch can’t be changed after approval.</p>`, action: 'Approve', submit: async () => { await api('POST', `/batches/${b.id}/approve`, { revision: b.revision }); toast('Batch approved'); stay(); } });
       if (ret) ret.onclick = () => sheet({ title: `Return ${b.code}?`, body: html`<label class="f">What needs to change?<textarea name="reason" rows="3" maxlength="500" required></textarea></label>`, action: 'Return', submit: async (v) => { await api('POST', `/batches/${b.id}/return`, { ...v, revision: b.revision }); toast('Batch returned to the preparer'); stay(); } });
-      const stay = () => { if (location.hash === `#/approval/${b.id}`) route(); else location.hash = `#/approval/${b.id}`; };
+      const stay = () => { if (location.hash === `#approval-${b.id}`) route(); else location.hash = `#approval-${b.id}`; };
     };
   },
 
@@ -291,14 +324,14 @@ const pages = {
         try {
           const r = await api('POST', `/doctors/import?${new URLSearchParams({ filename: f.name })}`, f);
           await route(true);
-          toast(`${plural(r.added, 'doctor')} added${r.existing ? `, ${r.existing} already in the list and left unchanged` : ''}`);
+          toast(`${plural(r.added, 'doctor')} added${r.updated ? `, ${r.updated} filled in` : ''}${r.existing ? `, ${r.existing} already complete and left unchanged` : ''}`);
           if (r.problems.length) $('.stack').insertAdjacentHTML('afterbegin', html`<div class="note red" role="alert"><b>${plural(r.problems.length, 'row')} not added</b><ul>${r.problems.map((p) => html`<li>${p}</li>`)}</ul></div>`);
         } catch (x) { toast(x.message); e.target.value = ''; }
       };
     };
   },
 
-  async settings() {
+  async options() {
     if (user.role !== 'admin') return () => page('Settings', empty('Administrators only', 'Ask an administrator to change settings.'));
     const [s, users] = await Promise.all([api('GET', '/settings'), api('GET', '/users')]);
     return () => {
@@ -306,7 +339,7 @@ const pages = {
           <p class="note">Match this to the template Security Bank gave you, then test one file with the bank before paying from it.</p>
           <div class="fields"><label class="f">Sheet name<input id="sname" maxlength="31" value="${s.layout.sheet}"></label></div><label class="c"><input type="checkbox" id="heads" ${s.layout.headings && 'checked'}>Include a heading row</label></div>
           <div class="scroll"><table><thead><tr><th>Heading<th>Contains<th><span class="dim">Order</span></tr></thead><tbody id="cols"></tbody></table></div><div class="pad"><div><button id="addcol">Add Column</button></div></div></section>
-        <section class="panel"><header><h2>People</h2><button id="adduser">Add Person</button></header><div class="scroll"><table><thead><tr><th>Name<th>Username<th>Role<th>Status<th><span class="dim">Manage</span></tr></thead><tbody>${users.map((u) => html`<tr><td>${u.name}<td>${u.username}<td>${{ admin: 'Administrator', preparer: 'Preparer', approver: 'Approver' }[u.role]}<td>${u.active ? 'Active' : 'Off'}<td><div class="row"><button data-pw="${u.id}" aria-label="Reset password for ${u.name}">Reset Password</button>${u.id !== user.id && html`<button data-on="${u.id}" data-v="${u.active ? '' : '1'}" aria-label="Turn ${u.active ? 'off' : 'on'} ${u.name}">${u.active ? 'Turn Off' : 'Turn On'}</button>`}</div></tr>`)}</tbody></table></div></section>`);
+        <section class="panel" ${local && 'hidden'}><header><h2>People</h2><button id="adduser">Add Person</button></header><div class="scroll"><table><thead><tr><th>Name<th>Username<th>Role<th>Status<th><span class="dim">Manage</span></tr></thead><tbody>${users.map((u) => html`<tr><td>${u.name}<td>${u.username}<td>${ROLES[u.role]}<td>${u.active ? 'Active' : 'Off'}<td><div class="row"><button data-pw="${u.id}" aria-label="Reset password for ${u.name}">Reset Password</button>${u.id !== user.id && html`<button data-on="${u.id}" data-v="${u.active ? '' : '1'}" aria-label="Turn ${u.active ? 'off' : 'on'} ${u.name}">${u.active ? 'Turn Off' : 'Turn On'}</button>`}</div></tr>`)}</tbody></table></div></section>`);
       let cols = s.layout.columns;
       const read = () => { cols = $$('#cols tr').map((r) => ({ heading: $('input', r).value, field: $('select', r).value })); };
       const draw = () => {
@@ -338,8 +371,8 @@ function doctorSheet(d) {
 // ---- routing ----
 async function route(keep = false) {
   if (!user) return;
-  const [, name = 'start', id] = location.hash.split('/');
-  const key = Object.hasOwn(pages, name || 'start') ? name || 'start' : 'start', n = ++renderId, y = scrollY;
+  const [name, id] = location.hash.slice(1).split('-');
+  const key = Object.hasOwn(pages, name) ? name : 'start', n = ++renderId, y = scrollY;
   closeSide();
   $$('[data-nav]').forEach((a) => (a.dataset.nav === key ? a.setAttribute('aria-current', 'page') : a.removeAttribute('aria-current')));
   try {
@@ -348,10 +381,10 @@ async function route(keep = false) {
     draw();
   } catch (e) {
     if (n !== renderId || !user) return;
-    page('Quick Accounts', empty('This page couldn’t load', e.message, html`<a class="btn" href="#/start">Back to Start</a>`));
+    page('Quick Accounts', empty('This page couldn’t load', e.message, html`<a class="btn" href="#start">Back to Start</a>`));
   }
   const pick = $('#pick');
-  if (pick) pick.onchange = () => { location.hash = `#/${pick.dataset.step}/${pick.value}`; };
+  if (pick) pick.onchange = () => { location.hash = `#${pick.dataset.step}-${pick.value}`; };
   if (keep) scrollTo(0, y); else { scrollTo(0, 0); $('main').focus({ preventScroll: true }); }
   const waiting = (await api('GET', '/batches').catch(() => [])).filter((b) => b.status === 'generated').length;
   const c = $('[data-nav=approval] .n');

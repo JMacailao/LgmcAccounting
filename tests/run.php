@@ -26,6 +26,19 @@ same('2026-02-03', to_date('2/3/2026')); same(null, to_date('2/30/2026'));
 same([['a', 'b'], ['x, "y"', '2']], parse_csv("a,b\r\n\"x, \"\"y\"\"\",2"));
 same([['Peña']], parse_csv("Pe\xF1a"));
 
+same(name_key('Reyes, Antonio, MD'), name_key('Reyes, Antonio, MD- Attending'));
+same('Cruz, Ana, MD', without_role('Cruz, Ana, MD - Surgeon ')); same('Cruz, Ana Jr', without_title('Cruz, Ana Jr, MD'));
+same('Madla-Ramos, Ana, MD', without_role('Madla-Ramos, Ana, MD'));
+
+// The hospital's Cash Professional Fees report: headings sit beside their data
+$cash = read_rows(file_get_contents(__DIR__ . '/../samples/apv-cash-pf.csv'), 'c.csv');
+$m = match_columns($cash, APV_FIELDS);
+same(['apv_no' => 3, 'apv_date' => 1, 'doctor' => 7, 'gross' => 9, 'particulars' => 5, 'paid' => 11], $m['map']);
+$items = parse_apvs($cash, $m);
+same([0, 0, 0, 0, 0, 1], array_map(fn($i) => count($i['problems']), $items));
+same(['9001', '2026-12-01', 'SAMPLE, PATIENT ONE'], [$items[0]['apv_no'], $items[0]['apv_date'], $items[0]['particulars']]);
+same(4820640, report_total($cash, $m)); same(4820640, array_sum(array_column($items, 'gross')));
+
 // Excel reading: titles, formulas, dates, percentages, gaps, prefixed XML
 $ns = 'xmlns:x="http://schemas.openxmlformats.org/spreadsheetml/2006/main" xmlns:r="http://schemas.openxmlformats.org/officeDocument/2006/relationships"';
 $tmp = tempnam(sys_get_temp_dir(), 'qa');
@@ -79,17 +92,20 @@ $prep('GET', '/users', null, 403);
 
 $file = fn(string $n): string => file_get_contents(__DIR__ . "/../samples/$n");
 same(4, $prep('POST', '/doctors/import?filename=d.csv', $file('doctors.csv'))['added']);
+same(['added' => 1], $prep('POST', '/doctors/names', ['names' => ['Lim, Nadia, MD', 'Santos, Maria L., MD - Attending', 'Lim, Nadia, MD']]));
+$fill = "Doctor,Tax Rate,Account Number\n\"Lim, Nadia\",10,0000012345699\n\"Santos, Maria L.\",5,999";
+same(['added' => 0, 'updated' => 1, 'existing' => 1, 'problems' => []], $prep('POST', '/doctors/import?filename=d.csv', $fill));
 $p = $prep('POST', '/import/preview?filename=r.csv', $file('apv-radiology.csv'));
-same([0, 0, 0, 1, 1], array_map(fn($i) => count($i['problems']), $p['items']));
-$appr('POST', '/import?filename=r.csv&department=Radiology&expected=3', $file('apv-radiology.csv'), 403);
+same([0, 0, 0, 1, 0], array_map(fn($i) => count($i['problems']), $p['items']));
+$appr('POST', '/import?filename=r.csv&department=Radiology&expected=4', $file('apv-radiology.csv'), 403);
 $prep('POST', '/import?filename=r.csv&department=Radiology&expected=5', $file('apv-radiology.csv'), 409);
-$id = $prep('POST', '/import?filename=r.csv&department=Radiology&expected=3', $file('apv-radiology.csv'))['batch'];
+$id = $prep('POST', '/import?filename=r.csv&department=Radiology&expected=4', $file('apv-radiology.csv'))['batch'];
 $prep('POST', "/import?filename=s.csv&department=Surgery&expected=2&batch=$id", $file('apv-surgery.csv'));
 $prep('POST', '/import?filename=s.csv&department=Other&expected=2', $file('apv-surgery.csv'), 400);
 
 $d = $prep('GET', "/batches/$id");
-// Santos 2,500.00 + 733.33; Reyes 922.53 + 750.00; Cruz 6,000.00
-same(['gross' => 12578383, 'tax' => 1090586, 'deductions' => 250000, 'net' => 11237797], $d['totals']);
+// Lim 900.00; Santos 2,500.00 + 733.33; Reyes 922.53 + 750.00; Cruz 6,000.00
+same(['gross' => 13478383, 'tax' => 1180586, 'deductions' => 250000, 'net' => 12047797], $d['totals']);
 $prep('GET', "/batches/$id/file", null, 409);
 $prep('POST', "/batches/$id/generate", ['pay_date' => '2026-12-31', 'revision' => 0], 409);
 $prep('POST', "/batches/$id/generate", ['pay_date' => '2026-12-31', 'revision' => $d['revision']]);
@@ -99,7 +115,7 @@ $prep('POST', "/batches/$id/approve", ['revision' => $d['revision'] + 1], 403);
 $d = $appr('GET', "/batches/$id");
 $appr('POST', "/batches/$id/return", ['revision' => $d['revision']], 400);
 $appr('POST', "/batches/$id/return", ['revision' => $d['revision'], 'reason' => 'Check Cruz']);
-$admin('PATCH', "/apvs/{$d['apvs'][0]['id']}", ['deductions' => '100']); // so the administrator can no longer approve
+$admin('PATCH', "/apvs/{$d['apvs'][0]['id']}", ['deductions' => '2100']); // so the administrator can no longer approve
 $d = $prep('GET', "/batches/$id");
 $prep('POST', "/batches/$id/generate", ['pay_date' => '2026-12-31', 'revision' => $d['revision']]);
 // Later bank detail changes must not alter the locked batch.
@@ -115,9 +131,9 @@ $appr('POST', "/batches/$id/approve", ['revision' => $d['revision']]);
 same(false, str_contains($head, 'NOT-APPROVED'));
 $out = read_rows($xlsx, 'f.xlsx');
 same(['Account Number', 'Account Name', 'Amount', 'Reference'], $out[0]);
-same('0000012345678', $out[3][0]);
-same(11237797 - 10000, array_sum(array_map(fn($r) => to_centavos($r[2]), array_slice($out, 1))));
-same($d['totals']['net'], 11237797 - 10000);
+same('0000012345678', $out[4][0]);
+same(12047797 - 10000, array_sum(array_map(fn($r) => to_centavos($r[2]), array_slice($out, 1))));
+same($d['totals']['net'], 12047797 - 10000);
 $prep('DELETE', "/batches/$id", null, 409);
 // Turning someone off ends their session.
 $people = array_column($admin('GET', '/users'), 'id', 'username');

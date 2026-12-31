@@ -28,9 +28,26 @@ function save_doctor(array $user, array $body, int $id = 0): array
         if (!$changes) return;
         q('UPDATE doctors SET name=?,name_key=?,tin=?,rate_bp=?,account_no=?,account_name=? WHERE id=?', ...[...array_values($d), $id]);
         log_event($user, 'doctor changed', null, $id, implode('; ', $changes));
-        foreach (rows("SELECT DISTINCT b.id FROM batches b JOIN apvs a ON a.batch_id=b.id WHERE a.doctor_id=? AND b.status IN ('draft','returned')", $id) as $b) touch_batch($b['id']);
+        touch_open_batches($id);
     });
     return [];
+}
+/** Fill in only what is missing, so a list can never replace a bank account already on file. */
+function fill_blanks(array $user, array $old, array $new): bool
+{
+    $changed = [];
+    foreach (['tin', 'rate_bp', 'account_no', 'account_name'] as $k) {
+        if (($old[$k] === null || $old[$k] === '') && $new[$k] !== null && $new[$k] !== '') { $old[$k] = $new[$k]; $changed[] = "$k: $new[$k]"; }
+    }
+    if (!$changed) return false;
+    q('UPDATE doctors SET tin=?,rate_bp=?,account_no=?,account_name=? WHERE id=?', $old['tin'], $old['rate_bp'], $old['account_no'], $old['account_name'], $old['id']);
+    log_event($user, 'doctor changed', null, $old['id'], implode('; ', $changed));
+    touch_open_batches($old['id']);
+    return true;
+}
+function touch_open_batches(int $doctor): void
+{
+    foreach (rows("SELECT DISTINCT b.id FROM batches b JOIN apvs a ON a.batch_id=b.id WHERE a.doctor_id=? AND b.status IN ('draft','returned')", $doctor) as $b) touch_batch($b['id']);
 }
 function add_doctor(array $user, array $d): void
 {
@@ -38,12 +55,29 @@ function add_doctor(array $user, array $d): void
     log_event($user, 'doctor added', null, (int) db()->lastInsertId(), $d['name']);
 }
 
+/** Add names found in an APV file. Tax rates and accounts are filled in afterwards. */
+function add_names(array $user, array $body): array
+{
+    $names = $body['names'] ?? null;
+    if (!is_array($names) || count($names) > 1000) throw new UserError('There are no names to add.');
+    return transaction(function () use ($user, $names) {
+        $n = 0;
+        foreach ($names as $name) {
+            $d = doctor_input(['name' => $name]);
+            if (row('SELECT 1 FROM doctors WHERE name_key=?', $d['name_key'])) continue;
+            add_doctor($user, $d);
+            $n++;
+        }
+        return ['added' => $n];
+    });
+}
+
 function import_doctors(array $user, array $rows): array
 {
     $m = match_columns($rows, DOCTOR_FIELDS);
     if ($m['missing']) throw new UserError('No Doctor column was found. Use the headings Doctor, TIN, Tax Rate, Account Number and Account Name.');
     return transaction(function () use ($user, $rows, $m) {
-        $r = ['added' => 0, 'existing' => 0, 'problems' => []];
+        $r = ['added' => 0, 'updated' => 0, 'existing' => 0, 'problems' => []];
         for ($i = $m['headerRow'] + 1; $i < count($rows); $i++) {
             $v = array_map(fn($c) => $rows[$i][$c] ?? '', $m['map']);
             if ((string) $v['name'] === '') continue;
@@ -51,7 +85,7 @@ function import_doctors(array $user, array $rows): array
                 if (is_float($v['account_no'] ?? '')) throw new UserError('Format the account number column as Text; Excel has rounded it.');
                 if (is_float($v['rate'] ?? '') && $v['rate'] < 1) throw new UserError('Write the tax rate as a percentage, such as 10, not 0.10.');
                 $d = doctor_input($v);
-                if (row('SELECT 1 FROM doctors WHERE name_key=?', $d['name_key'])) $r['existing']++;
+                if ($old = row('SELECT * FROM doctors WHERE name_key=?', $d['name_key'])) $r[fill_blanks($user, $old, $d) ? 'updated' : 'existing']++;
                 else { add_doctor($user, $d); $r['added']++; }
             } catch (UserError $e) { $r['problems'][] = 'Row ' . ($i + 1) . ': ' . $e->getMessage(); }
         }

@@ -2,12 +2,13 @@
 declare(strict_types=1);
 
 const APV_FIELDS = [
-    'apv_no' => ['label' => 'APV number', 'required' => true, 'names' => ['apv no', 'apv number', 'apv', 'apv #', 'voucher no', 'voucher number']],
-    'apv_date' => ['label' => 'Date', 'required' => false, 'names' => ['date', 'apv date', 'voucher date']],
+    'apv_no' => ['label' => 'APV number', 'required' => true, 'names' => ['apv no', 'apv number', 'apv', 'apv #', 'voucher no', 'voucher number', 'document no', 'document number']],
+    'apv_date' => ['label' => 'Date', 'required' => false, 'names' => ['date', 'apv date', 'voucher date', 'document date']],
     'doctor' => ['label' => 'Doctor', 'required' => true, 'names' => ['doctor', 'doctor name', 'physician', 'physician name', 'payee', 'name of doctor', 'name']],
     'gross' => ['label' => 'Gross PF', 'required' => true, 'names' => ['gross pf', 'gross', 'pf', 'pf amount', 'professional fee', 'gross amount', 'amount']],
     'deductions' => ['label' => 'Other deductions', 'required' => false, 'names' => ['other deductions', 'deductions', 'deduction', 'less']],
-    'particulars' => ['label' => 'Particulars', 'required' => false, 'names' => ['particulars', 'patient', 'patient name', 'description', 'remarks']],
+    'particulars' => ['label' => 'Patient', 'required' => false, 'names' => ['patient', 'patient name', 'particulars', 'description', 'remarks']],
+    'paid' => ['label' => 'Paid amount', 'required' => false, 'names' => ['paid amount', 'amount paid', 'paid']],
 ];
 const DOCTOR_FIELDS = [
     'name' => ['label' => 'Doctor', 'required' => true, 'names' => ['doctor', 'doctor name', 'name', 'physician', 'payee']],
@@ -67,6 +68,29 @@ function guess_columns(array $row, array $fields): array
     return $map;
 }
 
+/** Printed reports often place a heading a column or two away from its data; move each heading over the data. */
+function align_headings(array $rows, int $at): array
+{
+    $heads = $rows[$at] ?? [];
+    $filled = [];
+    foreach (array_slice($rows, $at + 1, 50) as $r) foreach ($r as $i => $v) if ($v !== '') $filled[$i] = true;
+    $cols = array_keys(array_filter($heads, fn($h) => trim((string) $h) !== ''));
+    $out = array_fill(0, max([count($heads), ...array_map(fn($i) => $i + 1, array_keys($filled))]), '');
+    foreach ($cols as $n => $c) {
+        $to = $c;
+        if (!isset($filled[$c])) {
+            $from = $n ? $cols[$n - 1] + 1 : 0;
+            $until = ($cols[$n + 1] ?? count($out)) - 1;
+            for ($d = 1; $d <= count($out); $d++) {
+                foreach ([$c - $d, $c + $d] as $i) if ($i >= $from && $i <= $until && isset($filled[$i]) && $out[$i] === '') { $to = $i; break 2; }
+            }
+        }
+        $out[$to] = trim(preg_replace('/\s+/', ' ', (string) $heads[$c]));
+    }
+    foreach ($out as $i => $h) if ($h === '' && isset($filled[$i])) $out[$i] = 'Column ' . ($i + 1);
+    return $out;
+}
+
 /** Find the heading row and match columns to fields. $chosen overrides guesses: field => column index or null. */
 function match_columns(array $rows, array $fields, array $chosen = []): array
 {
@@ -76,7 +100,8 @@ function match_columns(array $rows, array $fields, array $chosen = []): array
         $score = count(guess_columns($row, $fields)) * 100 + (count(array_filter($row, fn($v) => $v !== '')) > 1 ? 1 : 0);
         if ($score > $bestScore) { $best = $i; $bestScore = $score; }
     }
-    $map = guess_columns($rows[$best] ?? [], $fields);
+    $headings = align_headings($rows, $best);
+    $map = guess_columns($headings, $fields);
     $missing = [];
     foreach ($fields as $key => $f) {
         if (array_key_exists($key, $chosen)) {
@@ -84,9 +109,17 @@ function match_columns(array $rows, array $fields, array $chosen = []): array
         }
         if ($f['required'] && !isset($map[$key])) $missing[] = $f['label'];
     }
-    $headings = [];
-    foreach ($rows[$best] ?? [] as $i => $h) $headings[] = (string) $h !== '' ? (string) $h : 'Column ' . ($i + 1);
     return ['headerRow' => $best, 'headings' => $headings, 'map' => $map, 'missing' => $missing];
+}
+
+/** Amount on the report's own total line, to check nothing was missed. */
+function report_total(array $rows, array $match): ?int
+{
+    if (!isset($match['map']['gross'])) return null;
+    for ($i = count($rows) - 1; $i > $match['headerRow']; $i--) {
+        if (preg_grep('/^\s*(grand )?total\b/i', array_map('strval', $rows[$i]))) return to_centavos($rows[$i][$match['map']['gross']] ?? '') ?: null;
+    }
+    return null;
 }
 
 /** Turn sheet rows into APV rows, each with its own list of problems. */
@@ -116,6 +149,8 @@ function parse_apvs(array $rows, array $match): array
         if ($doctor === '' || $doctor === '#ERROR') $problems[] = 'No doctor';
         if (!$gross) $problems[] = 'Gross PF isn’t a valid amount';
         if ($deductions === null) $problems[] = 'Deductions isn’t a valid amount';
+        $paid = $at('paid');
+        if ($paid !== '' && $paid !== '-' && to_centavos($paid) !== 0) $problems[] = 'Already shows a paid amount';
         if ($date === null) $problems[] = 'Date isn’t readable';
         $out[] = ['row' => $i + 1, 'apv_no' => $apv, 'doctor' => $doctor, 'gross' => $gross, 'deductions' => $deductions, 'apv_date' => $date ?? '', 'particulars' => (string) $at('particulars'), 'problems' => $problems];
     }

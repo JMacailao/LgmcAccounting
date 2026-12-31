@@ -57,6 +57,7 @@ function handle(string $method, string $path): array
         case 'POST /import': $prepare(); return import_apvs($user, uploaded_rows(), chosen_columns(), array_filter($_GET, 'is_string'));
         case 'GET /doctors': return rows('SELECT id,name,tin,rate_bp,account_no,account_name FROM doctors ORDER BY name COLLATE NOCASE');
         case 'POST /doctors': $prepare(); return save_doctor($user, body());
+        case 'POST /doctors/names': $prepare(); return add_names($user, body());
         case 'POST /doctors/import': $prepare(); return import_doctors($user, uploaded_rows());
         case 'GET /settings': return ['layout' => bank_layout(), 'fields' => BANK_FIELDS];
         case 'PUT /settings/layout': $admin(); return save_layout($user, body());

@@ -32,12 +32,12 @@ function batch_details(array $batch, array $user): array
 {
     $id = $batch['id'];
     $apvs = rows('SELECT a.*, d.name department, dr.name doctor, dr.rate_bp FROM apvs a JOIN departments d ON d.id=a.department_id
-        JOIN doctors dr ON dr.id=a.doctor_id WHERE batch_id=? ORDER BY d.name, a.apv_no, dr.name', $id);
+        JOIN doctors dr ON dr.id=a.doctor_id WHERE batch_id=? ORDER BY dr.name COLLATE NOCASE, a.apv_date, a.apv_no', $id);
     $frozen = !in_array($batch['status'], OPEN, true);
     $pay = [];
     if ($frozen) $pay = array_column(rows('SELECT * FROM payments WHERE batch_id=?', $id), null, 'doctor_id');
     else foreach (rows('SELECT * FROM doctors WHERE id IN (SELECT doctor_id FROM apvs WHERE batch_id=?)', $id) as $d) {
-        $pay[$d['id']] = ['doctor_id' => $d['id'], 'doctor' => $d['name'], 'tin' => $d['tin'], 'account_no' => $d['account_no'], 'account_name' => $d['account_name'] ?: $d['name'],
+        $pay[$d['id']] = ['doctor_id' => $d['id'], 'doctor' => $d['name'], 'tin' => $d['tin'], 'account_no' => $d['account_no'], 'account_name' => $d['account_name'] ?: without_title($d['name']),
             'rate_bp' => $d['rate_bp'], 'gross' => 0, 'tax' => 0, 'deductions' => 0, 'net' => 0];
     }
     foreach ($apvs as &$a) {
@@ -180,14 +180,14 @@ function send_bank_file(array $user, int $id): never
 
 function review_apvs(array $rows, array $columns): array
 {
-    $m = match_columns($rows, APV_FIELDS, $columns);
+    $m = $m0 = match_columns($rows, APV_FIELDS, $columns);
     $items = $m['missing'] ? [] : parse_apvs($rows, $m);
     $doctors = array_column(rows('SELECT id,name,name_key FROM doctors'), null, 'name_key');
     $seen = [];
     foreach ($items as &$it) {
         $d = $doctors[name_key($it['doctor'])] ?? null;
         if (!$d) {
-            if ($it['doctor'] !== '') { $it['problems'][] = 'Doctor isn’t in the list'; $it['unknown'] = true; }
+            if ($it['doctor'] !== '') { $it['problems'][] = 'Doctor isn’t in the list'; $it['unknown'] = true; $it['doctor'] = without_role($it['doctor']); }
             continue;
         }
         $it['doctor_id'] = $d['id'];
@@ -203,7 +203,7 @@ function review_apvs(array $rows, array $columns): array
     $m['map'] = (object) $m['map'];
     $fields = [];
     foreach (APV_FIELDS as $k => $f) $fields[] = ['key' => $k, 'label' => $f['label'], 'required' => $f['required']];
-    return $m + ['fields' => $fields, 'items' => $items];
+    return $m + ['fields' => $fields, 'items' => $items, 'report_total' => report_total($rows, $m0)];
 }
 
 function import_apvs(array $user, array $rows, array $columns, array $query): array
