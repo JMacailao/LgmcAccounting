@@ -1,6 +1,8 @@
 <?php
 declare(strict_types=1);
 
+date_default_timezone_set('Asia/Manila');
+
 /** A problem the person can fix; its message is shown to them. */
 class UserError extends Exception
 {

@@ -4,7 +4,7 @@ declare(strict_types=1);
 ini_set('display_errors', '0');
 ini_set('memory_limit', '256M');
 date_default_timezone_set('Asia/Manila');
-foreach (['helpers', 'xlsx', 'import', 'bankfile', 'db', 'auth', 'batches', 'manage'] as $f) require __DIR__ . "/../app/$f.php";
+foreach (['helpers', 'xlsx', 'import', 'bankfile', 'db', 'auth', 'batches', 'manage', 'tracker', 'bankresult'] as $f) require __DIR__ . "/../app/$f.php";
 
 header('Cache-Control: no-store');
 header('X-Content-Type-Options: nosniff');
@@ -20,7 +20,6 @@ function body(): array
     $b = json_decode((string) file_get_contents('php://input', length: 200_000), true);
     return is_array($b) ? $b : throw new UserError('The request couldn’t be read. Try again.');
 }
-function uploaded_rows(): array { return array_values(uploaded_sheets())[0]; }
 function uploaded_sheets(): array
 {
     $max = 5 * 1024 * 1024;
@@ -59,7 +58,15 @@ function handle(string $method, string $path): array
         case 'GET /doctors': return rows('SELECT id,name,tin,rate_bp,account_no,account_name,bank FROM doctors ORDER BY name COLLATE NOCASE');
         case 'POST /doctors': $prepare(); return save_doctor($user, body());
         case 'POST /doctors/names': $prepare(); return add_names($user, body());
-        case 'POST /doctors/import': $prepare(); return import_doctors($user, uploaded_rows());
+        case 'POST /doctors/import':
+            $prepare();
+            $sheets = uploaded_sheets();
+            if (read_tracker($sheets)) throw new UserError('This is a payment tracker. Review its accounts before saving them.');
+            return import_doctors($user, array_values($sheets)[0]);
+        case 'POST /doctors/tracker': $prepare(); return review_tracker(uploaded_sheets(), rows('SELECT name,account_no,bank FROM doctors ORDER BY name'));
+        case 'POST /doctors/accounts': $prepare(); return save_accounts($user, body());
+        case 'POST /bank/preview': $prepare(); return review_results($user, uploaded_sheets());
+        case 'POST /bank/import': $prepare(); return import_results($user, uploaded_sheets(), array_filter($_GET, 'is_string'));
         case 'GET /settings': return ['layout' => bank_layout(), 'fields' => BANK_FIELDS];
         case 'PUT /settings/layout': $admin(); return save_layout($user, body());
         case 'GET /users': $admin(); return rows('SELECT id,username,name,role,active FROM users ORDER BY name');
@@ -70,6 +77,7 @@ function handle(string $method, string $path): array
         switch ("$m[1] $m[2] " . ($m[4] ?? '')) {
             case 'GET batches ': return batch_details(find_batch($id), $user);
             case 'GET batches file': send_bank_file($user, $id);
+            case 'GET batches summary': send_summary($user, $id);
             case 'DELETE batches ': $prepare(); return delete_batch($user, $id);
             case 'POST batches generate': $prepare(); return generate_batch($user, $id, body());
             case 'POST batches reopen': $prepare(); return reopen_batch($user, $id);

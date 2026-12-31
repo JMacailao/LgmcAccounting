@@ -116,7 +116,7 @@ td input.num { width: 116px; }
 dl { margin: 0; }
 
 /* the flow, as in the owner's chart */
-.flow { list-style: none; margin: 0; padding: 0; display: grid; grid-template-columns: repeat(4, minmax(0, 1fr)); gap: 32px; }
+.flow { list-style: none; margin: 0; padding: 0; display: grid; grid-template-columns: repeat(5, minmax(0, 1fr)); gap: 32px; }
 .flow li { position: relative; }
 .flow li + li::before { content: ""; position: absolute; left: -27px; top: 50%; width: 21px; border-top: 1.5px solid var(--dim); }
 .flow li + li::after { content: ""; position: absolute; left: -13px; top: calc(50% - 3.5px); width: 7px; height: 7px; border: solid var(--dim); border-width: 1.5px 1.5px 0 0; transform: rotate(45deg); }
@@ -427,7 +427,8 @@ const DEFAULT_LAYOUT = { sheet: 'Sheet1', headings: true, columns: [
 const PEOPLE = [
   { id: 1, name: 'Paula', role: 'preparer' }, { id: 2, name: 'Alex', role: 'approver' }, { id: 3, name: 'Admin', role: 'admin' },
 ];
-const SAMPLES = {"doctors.csv":"Doctor,TIN,Tax Rate,Account Number,Account Name,Destination Bank\n\"Santos, Maria L.\",000-000-001,10,0000012345678,MARIA L SANTOS,SECURITY BANK CORPORATION\n\"Reyes, Antonio\",000-000-002,5,0000012345679,ANTONIO REYES,BANK OF THE PHILIPPINE ISLANDS\n\"Cruz, Elena P.\",000-000-003,10,0000012345680,ELENA P CRUZ,SECURITY BANK CORPORATION\n\"Garcia, Ramon\",000-000-004,5,,RAMON GARCIA,SECURITY BANK CORPORATION\n","apv-cash-pf.csv":"SAMPLE HOSPITAL,,,,,,,,,,,,,\nCash Professional Fees,,,,,,,,,,,,,\nDate : 11\/1\/2026 - 12\/31\/2026,,,,,,,,,,,,,\n,,Document Date,,Document No.,,Patient Name,,Doctor Name,,PF Amount,,Paid Amount,,Balance\nI,12\/01\/2026,,9001,,\"SAMPLE, PATIENT ONE\",,\"Santos, Maria L., MD\",,\"10,080.00\",,0.00,,\nI,12\/01\/2026,,9001,,\"SAMPLE, PATIENT ONE\",,\"Reyes, Antonio, MD - Surgeon\",,\"28,000.00\",,0.00,,\nI,12\/02\/2026,,9002,,\"SAMPLE, PATIENT TWO\",,\"Santos, Maria L., MD- Attending\",,626.40,,0.00,,\nI,12\/02\/2026,,9002,,\"SAMPLE, PATIENT TWO\",,\"Lim, Nadia, MD\",,\"6,000.00\",,0.00,,\nO,12\/03\/2026,,9003,,\"SAMPLE, PATIENT THREE\",,\"Dizon, Carla, RN\",,\"1,000.00\",,0.00,,\nO,12\/03\/2026,,9004,,\"SAMPLE, PATIENT FOUR\",,\"Lim, Nadia, MD - Attending\",,\"2,500.00\",,\"2,500.00\",,0.00,\nO,12\/03\/2026,,9005,,\"SAMPLE, PATIENT FIVE\",,\"Lim, Nadia, MD\",,\"4,000.00\",,\"1,500.00\",,\"2,500.00\",\nTotal \u003E\u003E,,,,,,,,,\"52,206.40\",,\"4,000.00\",,\"48,206.40\"\n","apv-radiology.csv":"Sample Hospital\nRadiology professional fees\nAPV No.,Date,Doctor,Patient,Gross PF,Other Deductions\nRAD-1024,12\/15\/2026,\"Dr. Maria L. Santos, MD\",Sample patient A,\"25,000.00\",\nRAD-1025,12\/15\/2026,\"Reyes, Antonio\",Sample patient B,\"18,450.50\",500.00\nRAD-1026,12\/16\/2026,\"Dr. Maria L. Santos, MD\",Sample patient C,\"7,333.33\",\nRAD-1026,12\/16\/2026,\"Santos, Maria L.\",Sample patient C,\"7,333.33\",\nRAD-1027,12\/16\/2026,\"Dr. Nadia Lim\",Sample patient D,\"9,000.00\",\n,,TOTAL,,\"67,117.16\",500.00\n","apv-surgery.csv":"APV No.,Date,Doctor,Particulars,Gross PF,Other Deductions\nSUR-0310,12\/17\/2026,\"Dra. Elena P. Cruz\",Appendectomy,\"60,000.00\",\"2,000.00\"\nSUR-0311,12\/18\/2026,\"Dr. Antonio Reyes\",Surgical assist,\"15,000.00\",\n","pf-summary.xlsx":"UEsDBBQAAAAIAPI7n11Gx01IlQAAAM0AAAAQAAAAZG9jUHJvcHMvYXBwLnhtbE3PTQvCMAwG4L9SdreZih6kDkQ9ip68zy51hbYpbYT67+0EP255ecgboi6JIia2mEXxLuRtMzLHDUDWI\/o+y8qhiqHke64x3YGMsRoPpB8eA8OibdeAhTEMOMzit7Dp1C5GZ3XPlkJ3sjpRJsPiWDQ6sScfq9wcChDneiU+ixNLOZcrBf+LU8sVU57mym\/8ZAW\/B7oXUEsDBBQAAAAIAPI7n1339weu7gAAACsCAAARAAAAZG9jUHJvcHMvY29yZS54bWzNksFqwzAMhl9l+J4oTiADk+aysVMLgxU2djO22prFjrE1kr79HK9NGdsD7Gjp96dPoE55ocaAz2H0GMhgvJvt4KJQfsNORF4ARHVCK2OZEi41D2OwktIzHMFL9SGPCHVVtWCRpJYkYQEWfiWyvtNKqICSxnDBa7Xi\/WcYMkwrwAEtOorASw6sXyb68zx0cAMsMMJg43cB9UrM1T+xuQPskpyjWVPTNJVTk3NpBw5vu+1LXrcwLpJ0CtOvaASdPW7YdfJr8\/C4f2J9XdVtweui4fvqXjRcNO374vrD7yZsR20O5h8bXwX7Dn7dRf8FUEsDBBQAAAAIAPI7n12ZXJwjEAYAAJwnAAATAAAAeGwvdGhlbWUvdGhlbWUxLnhtbO1aW3PaOBR+76\/QeGf2bQvGNoG2tBNzaXbbtJmE7U4fhRFYjWx5ZJGEf79HNhDLlg3tkk26mzwELOn7zkVH5+g4efPuLmLohoiU8nhg2S\/b1ru3L97gVzIkEUEwGaev8MAKpUxetVppAMM4fckTEsPcgosIS3gUy9Zc4FsaLyPW6rTb3VaEaWyhGEdkYH1eLGhA0FRRWm9fILTlHzP4FctUjWWjARNXQSa5iLTy+WzF\/NrePmXP6TodMoFuMBtYIH\/Ob6fkTlqI4VTCxMBqZz9Wa8fR0kiAgsl9lAW6Sfaj0xUIMg07Op1YznZ89sTtn4zK2nQ0bRrg4\/F4OLbL0otwHATgUbuewp30bL+kQQm0o2nQZNj22q6RpqqNU0\/T933f65tonAqNW0\/Ta3fd046Jxq3QeA2+8U+Hw66JxqvQdOtpJif9rmuk6RZoQkbj63oSFbXlQNMgAFhwdtbM0gOWXin6dZQa2R273UFc8FjuOYkR\/sbFBNZp0hmWNEZynZAFDgA3xNFMUHyvQbaK4MKS0lyQ1s8ptVAaCJrIgfVHgiHF3K\/99Ze7yaQzep19Os5rlH9pqwGn7bubz5P8c+jkn6eT101CznC8LAnx+yNbYYcnbjsTcjocZ0J8z\/b2kaUlMs\/v+QrrTjxnH1aWsF3Pz+SejHIju932WH32T0duI9epwLMi15RGJEWfyC265BE4tUkNMhM\/CJ2GmGpQHAKkCTGWoYb4tMasEeATfbe+CMjfjYj3q2+aPVehWEnahPgQRhrinHPmc9Fs+welRtH2Vbzco5dYFQGXGN80qjUsxdZ4lcDxrZw8HRMSzZQLBkGGlyQmEqk5fk1IE\/4rpdr+nNNA8JQvJPpKkY9psyOndCbN6DMawUavG3WHaNI8ev4F+Zw1ChyRGx0CZxuzRiGEabvwHq8kjpqtwhErQj5iGTYacrUWgbZxqYRgWhLG0XhO0rQR\/FmsNZM+YMjszZF1ztaRDhGSXjdCPmLOi5ARvx6GOEqa7aJxWAT9nl7DScHogstm\/bh+htUzbCyO90fUF0rkDyanP+kyNAejmlkJvYRWap+qhzQ+qB4yCgXxuR4+5Xp4CjeWxrxQroJ7Af\/R2jfCq\/iCwDl\/Ln3Ppe+59D2h0rc3I31nwdOLW95GblvE+64x2tc0LihjV3LNyMdUr5Mp2DmfwOz9aD6e8e362SSEr5pZLSMWkEuBs0EkuPyLyvAqxAnoZFslCctU02U3ihKeQhtu6VP1SpXX5a+5KLg8W+Tpr6F0PizP+Txf57TNCzNDt3JL6raUvrUmOEr0scxwTh7LDDtnPJIdtnegHTX79l125COlMFOXQ7gaQr4Dbbqd3Do4npiRuQrTUpBvw\/npxXga4jnZBLl9mFdt59jR0fvnwVGwo+88lh3HiPKiIe6hhpjPw0OHeXtfmGeVxlA0FG1srCQsRrdguNfxLBTgZGAtoAeDr1EC8lJVYDFbxgMrkKJ8TIxF6HDnl1xf49GS49umZbVuryl3GW0iUjnCaZgTZ6vK3mWxwVUdz1Vb8rC+aj20FU7P\/lmtyJ8MEU4WCxJIY5QXpkqi8xlTvucrScRVOL9FM7YSlxi84+bHcU5TuBJ2tg8CMrm7Oal6ZTFnpvLfLQwJLFuIWRLiTV3t1eebnK56Inb6l3fBYPL9cMlHD+U751\/0XUOufvbd4\/pukztITJx5xREBdEUCI5UcBhYXMuRQ7pKQBhMBzZTJRPACgmSmHICY+gu98gy5KRXOrT45f0Usg4ZOXtIlEhSKsAwFIRdy4+\/vk2p3jNf6LIFthFQyZNUXykOJwT0zckPYVCXzrtomC4Xb4lTNuxq+JmBLw3punS0n\/9te1D20Fz1G86OZ4B6zh3OberjCRaz\/WNYe+TLfOXDbOt4DXuYTLEOkfsF9ioqAEativrqvT\/klnDu0e\/GBIJv81tuk9t3gDHzUq1qlZCsRP0sHfB+SBmOMW\/Q0X48UYq2msa3G2jEMeYBY8wyhZjjfh0WaGjPVi6w5jQpvQdVA5T\/b1A1o9g00HJEFXjGZtjaj5E4KPNz+7w2wwsSO4e2LvwFQSwMEFAAAAAgA8jufXYijD93uAQAAtwQAABgAAAB4bC93b3Jrc2hlZXRzL3NoZWV0MS54bWyVlN9vmzAQx\/8Vi4c9xkADaztAIjRVooWCgLTqoxOOHypgZpxk++9nkwbRKUTag8Xd+e57n0O2rRNlH10BwNHvumo6Wyk4bx8x7vYF1KSb0RYasZNRVhMuXJbjrmVA0r6orrCuqiauSdkojtXHQuZY9MCrsoGQoe5Q14T9WUBFT7aiKZdAVOYFlwHsWC3JIQa+bUMmPDyopGUNTVfSBjHIbMXVHj1T5vcJryWcupGN5CQ7Sj+ks05tRZVAUMGeSwUiPkfwoKqkkMD49ampDC1l4di+qD\/3s4tZdqQDj1ZvZcoLW7lXUAoZOVQ8oqcVfM5jDIBPhBPHYvSEmJzTsfbSkL1FXtnI\/xNzJuKlaMSd2PXDzRKtgjhcJ+7GwlywyC28F0vIDFr6oKVPaIXPKN76vhu9o806Tm5o3Q1ad5NaX8v77MVUtusH25fkSoU3VREtBefP+AbjfGCcT2h4bry6RnnOlyfz6GhzXVMtfBwzTemJ\/\/cSvC79xTJCuqqbN+CMAc6YENu4iyBykyB6v4ZojBCNh3tjZmj\/QE7p\/gekOUCaE2JJIM7ct5z\/kOsapzni1FXt4QvouRkeHXt5pX3C8rLpUAWZKFVn38Uk7HxNzg6nbf8k7CjntO7NQrwswGSC2M8o5RdH3tLhrXL+AlBLAwQUAAAACADyO59dE3Ada1ICAADXBgAAGAAAAHhsL3dvcmtzaGVldHMvc2hlZXQyLnhtbJWVUY+iMBDHv0rDsyuIgN4GSRDYaE6UAO5lH6tUbRZar9T17j79tbgSNGL0gTDTzvynP2ZS7CNln+UOIQ7+FDkpR8qO8\/2rqpbrHSpg2aV7RMTOhrICcuGyrVruGYJZlVTkqq5pllpATBTHrtYi5tj0wHNMUMRAeSgKyP6OUU6PI6WnnBdivN1xuaA69h5uUYL4ch8x4am1SoYLREpMCWBoM1Lc3qs\/lPFVwDtGx7JhA0myovRTOtNspGjyQChHay4VoHh9IQ\/luRQSx\/j9ranUJWVi0z6rv1XsgmUFS+TR\/BfO+G6kDBWQoQ085Dymxwn65jHrA\/qQQ8dm9AiY5HTstTRkbRGHifw+CWdiHYtC3EncMJoFYLJIomnqzmyVi7PILXUtHiFTa+m1lt6i5bnJBCTLMHTjDzCbJukdtX6t1m9R8900uBSo4sdt8ZH7EQbzFKSLG1leW5YbLpbz9EaG35YRB4LvZ3KHzajZDNHxavyEkpzUL8ew+qZlq19NIqOtN5BwWnZACBmGYNYVln+LzWjo\/zA17VLeb5OP3kDVsfniPQjHQQx0TbfuYJk1lvkQlvkEFngBLueIZJhsbyGajVr60LxGbCv1LKJVI1oPIVpts4v\/UdIBHmQ57IB4fgvJuuzaFVGb8rNEg5po8BDRoKXuDBcdMIcZhrJdL8mBbRElt7gGTa7eNVeb\/rNcwzOXN2zU6xl6o+IpQW1ci\/LKF2O3xaQEOdqIPK07EMPDTtfoyeF0X32nFeWcFpW5E38exGSA2N9Qys+OvMXrf5nzH1BLAwQUAAAACADyO59d4pRDFwoCAADqBAAAGAAAAHhsL3dvcmtzaGVldHMvc2hlZXQzLnhtbJ2U246bMBCGX8XiolerOOGQPZQgkUDUqBAikt2ql06YBGsBU+OE9u1rkwSxFVRVLxAz45l\/5jPYds34e5UCCPQzz4pqpqVClC8YV4cUclKNWAmFXDkynhMhXX7CVcmBJE1RnmF9PJ7inNBCc+wmtuGOzc4iowVsOKrOeU74rzlkrJ5pE+0eiOkpFSqAHbskJ9iCeC03XHq4VUloDkVFWYE4HGeaO3nxTJXfJLxRqKuOjRTJnrF35aySmTZWA0EGB6EUiHxdYAFZpoTkGD9umlrbUhV27bv6smGXLHtSwYJl32gi0pn2pKEEjuSciZjVX+DGY7UDekQQx+asRlxxOvZBGaq3zKOF2p+t4DJOZSPheO7Ot7GQAygfH27586H80PdWCzdAmzha+tvtKlq7QU\/9YqjeDaPX9a6nwhuqiP3Qjb9uP5ZgCdhS6i2lLne4+dy9SgUmfaj6QHpA8we0JgklDyj00CJYrRV6H+1VQv2LF8e0LGNkPdr40qUbarJZosCdR7G7i+LvaB29+eHcj5E+1qd\/ITZaYqNDfOs\/Nazpx+5z458Q+8iMjvLENCajZ+sPsiHt\/yMzWzJzQHcX7dzg00l8Vk\/fyGZnZOv5yRpZk3bkay\/cOSnqFggJP9GiQhkcZeV49GhpiF9P1tURrGw2ec+EYHljpvIyAq4S5PqRMXF31MFurzfnN1BLAwQUAAAACADyO59dE5KmhYcCAADHCgAADQAAAHhsL3N0eWxlcy54bWzdVk2PmzAQ\/SuI+9ZJ6KIQhRyKFKlSW620e+jViU2w5A9qzCrpr68HsyTselbaqqeCIsbzeG8+PBbZdu4i+WPDuUvOSuquTBvn2g0h3bHhinafTMu1R2pjFXV+aU+kay2nrAOSkmS1WOREUaHT3Vb3aq9clxxNr12ZriZXEh5fWZku889pEuQqw3iZXvx1p9QdY0mzUWrTdSmJ8u7nPKUIYwTY8D4ZY++2tdHXFJZpcHhBqnjyTGWZVlSKgxXAqqkS8hLcK3AcjTQ2cb52DmTv6X4HeBlW0JZRRwlt7BA7RBgekICQctYDcOy2LXWOW733i4EzON9AyWg\/XVqfwcnSy3J1n14Jw8MHORjLuJ3VGVy7reS18wQrTg08nWkJgM4Z5Q0m6MloOuTwwhgNL3vkUj7CTPysZ9rn+mYrFrARejJ9QqMZZMIC9G\/VgvaN7OqvZJNWPBv3pffV6GH9qzeOP1hei\/OwPtdT\/Jn6OD\/\/Up+MFd20bda0yZvA8JXpD5heeZVIDr2QTuhx1QjGuH7TOy\/v6MGf0pm+f5\/xmvbSPU1gmV7t75yJXhXTWw9Q1vjW1f4GM7LMp8n3sYRm\/MxZNS7t6TCYiTd81PECwmtkP1xxBOMELI4AhsXBMsA4gYXF+Z\/qWaP1BAzLbR1F1ihnjXICK4ZUw43FiXMKf8UrLYosy3Oso1UVzaDC+pbn8IurYbkBA4sDkT7Wa3y38Ql5fw6wPX1vQrBK8UnEKsV7DUi8b8AoivhuY3GAge0CNjsQPx4HZirOyTLYVSw37ATjSFFgCMxifEbzHOlODnd8f7BTkmVFEUcAi2eQZRgCpxFHsAwgBwzJsuE7+Op7RF6+U+T613X3B1BLAwQUAAAACADyO59dl4q7HMAAAAATAgAACwAAAF9yZWxzLy5yZWxznZK5bsMwDEB\/xdCeMAfQIYgzZfEWBPkBVqIP2BIFikWdv6\/apXGQCxl5PTwS3B5pQO04pLaLqRj9EFJpWtW4AUi2JY9pzpFCrtQsHjWH0kBE22NDsFosPkAuGWa3vWQWp3OkV4hc152lPdsvT0FvgK86THFCaUhLMw7wzdJ\/MvfzDDVF5UojlVsaeNPl\/nbgSdGhIlgWmkXJ06IdpX8dx\/aQ0+mvYyK0elvo+XFoVAqO3GMljHFitP41gskP7H4AUEsDBBQAAAAIAPI7n13S8jSSXgEAAD4DAAAPAAAAeGwvd29ya2Jvb2sueG1stZJva8IwEMa\/SskHWGvdhIkVOmVT0CnWCXuZtld7mD8lSXXz0y9NKesYjL3xVXLPhcvvnrvJRapTKuXJ++BM6IiUxlRj39dZCZzqO1mBsJlCKk6NDdXR15UCmusSwHDmh0Ew8jlFQaaTrtZW+f1AGsgMSmHFRjggXPR3vgm9M2pMkaH5jIi7MyAeR4Ecr5BHJCCeLuVlIRVepTCUJZmSjEVk0CYOoAxmv+SkgdzTVDvF0HRHLUhERoEtWKDSxr1w9allPIN93Ea1kc\/IDKg5NfCiZF2hODZlbBd+rw3nQ3e2Jo7Vf2yURYEZzGVWcxCm9VEBawCFLrHSxBOUQ0SSt\/U63r03HdkvlnnbnbFYPa\/UGG1CLXMHeDuYWZwseiThHyThbUlW8dNmF+83P5wZ\/sEzdKPr5pVDgQLyV1tLW93uTrZVXnM4h8P7h8Gj3ZGasZnVNmIlad6Nv1vd6RdQSwMEFAAAAAgA8jufXbts6uy6AAAAGgMAABoAAAB4bC9fcmVscy93b3JrYm9vay54bWwucmVsc8WTOQ6DMBBFr4J8AIYlSREBVRraiAtYMCxiseWZKHD7ECjAUoo0iMr6Y\/n9V4yjJ3aSGzVQ3Whyxr4bKBY1s74DUF5jL8lVGof5plSmlzxHU4GWeSsrhMDzbmD2DJFEe6aTTRr\/IaqybHJ8qPzV48A\/wPBWpqUakYWTSVMhxwLGbhsTLIfvzmThpEUsTFr4As4WCiyh4Hyh0BIKDxQinjqkzWbNVv3lwHqe3+LWvsR1aC\/J9esA1ldIPlBLAwQUAAAACADyO59dpvxKWyMBAADfBAAAEwAAAFtDb250ZW50X1R5cGVzXS54bWzNlM9OwzAMxl+l6nVqMobEAa27AFfYgRcIjbtGzT\/F3ujeHrfdJoFGxTQkuDRqbH8\/x5+S5es+Amadsx7LvCGK91Ji1YBTKEIEz5E6JKeIf9NGRlW1agNyMZ\/fySp4Ak8F9Rr5avkItdpayp463kYTfJknsJhnD2NizypzFaM1lSKOy53XXyjFgSC4csjBxkSccUIuzxL6yPeAQ93LDlIyGrK1SvSsHGfJzkqkvQUU0xJnegx1bSrQodo6LhEYEyiNDQA5K0bR2TSZeMIwfm+u5g8yU0DOXKcQkR1LcDnuaElfXUQWgkRm+ognIktffT7o3dagf8jm8b6H1A5+oByW62f82eOT\/oV9LP5JH7d\/2MdbCO1vX7l+FU4Zf+TL4V1bfQBQSwECFAMUAAAACADyO59dRsdNSJUAAADNAAAAEAAAAAAAAAAAAAAAgAEAAAAAZG9jUHJvcHMvYXBwLnhtbFBLAQIUAxQAAAAIAPI7n1339weu7gAAACsCAAARAAAAAAAAAAAAAACAAcMAAABkb2NQcm9wcy9jb3JlLnhtbFBLAQIUAxQAAAAIAPI7n12ZXJwjEAYAAJwnAAATAAAAAAAAAAAAAACAAeABAAB4bC90aGVtZS90aGVtZTEueG1sUEsBAhQDFAAAAAgA8jufXYijD93uAQAAtwQAABgAAAAAAAAAAAAAAICBIQgAAHhsL3dvcmtzaGVldHMvc2hlZXQxLnhtbFBLAQIUAxQAAAAIAPI7n10TcB1rUgIAANcGAAAYAAAAAAAAAAAAAACAgUUKAAB4bC93b3Jrc2hlZXRzL3NoZWV0Mi54bWxQSwECFAMUAAAACADyO59d4pRDFwoCAADqBAAAGAAAAAAAAAAAAAAAgIHNDAAAeGwvd29ya3NoZWV0cy9zaGVldDMueG1sUEsBAhQDFAAAAAgA8jufXROSpoWHAgAAxwoAAA0AAAAAAAAAAAAAAIABDQ8AAHhsL3N0eWxlcy54bWxQSwECFAMUAAAACADyO59dl4q7HMAAAAATAgAACwAAAAAAAAAAAAAAgAG\/EQAAX3JlbHMvLnJlbHNQSwECFAMUAAAACADyO59d0vI0kl4BAAA+AwAADwAAAAAAAAAAAAAAgAGoEgAAeGwvd29ya2Jvb2sueG1sUEsBAhQDFAAAAAgA8jufXbts6uy6AAAAGgMAABoAAAAAAAAAAAAAAIABMxQAAHhsL19yZWxzL3dvcmtib29rLnhtbC5yZWxzUEsBAhQDFAAAAAgA8jufXab8SlsjAQAA3wQAABMAAAAAAAAAAAAAAIABJRUAAFtDb250ZW50X1R5cGVzXS54bWxQSwUGAAAAAAsACwDKAgAAeRYAAAAA"};
+const SAMPLES = {"doctors.csv":"Doctor,TIN,Tax Rate,Account Number,Account Name,Destination Bank\n\"Santos, Maria L.\",000-000-001,10,0000012345678,MARIA L SANTOS,SECURITY BANK CORPORATION\n\"Reyes, Antonio\",000-000-002,5,0000012345679,ANTONIO REYES,BANK OF THE PHILIPPINE ISLANDS\n\"Cruz, Elena P.\",000-000-003,10,0000012345680,ELENA P CRUZ,SECURITY BANK CORPORATION\n\"Garcia, Ramon\",000-000-004,5,,RAMON GARCIA,SECURITY BANK CORPORATION\n","apv-cash-pf.csv":"SAMPLE HOSPITAL,,,,,,,,,,,,,\nCash Professional Fees,,,,,,,,,,,,,\nDate : 11\/1\/2026 - 12\/31\/2026,,,,,,,,,,,,,\n,,Document Date,,Document No.,,Patient Name,,Doctor Name,,PF Amount,,Paid Amount,,Balance\nI,12\/01\/2026,,9001,,\"SAMPLE, PATIENT ONE\",,\"Santos, Maria L., MD\",,\"10,080.00\",,0.00,,\nI,12\/01\/2026,,9001,,\"SAMPLE, PATIENT ONE\",,\"Reyes, Antonio, MD - Surgeon\",,\"28,000.00\",,0.00,,\nI,12\/02\/2026,,9002,,\"SAMPLE, PATIENT TWO\",,\"Santos, Maria L., MD- Attending\",,626.40,,0.00,,\nI,12\/02\/2026,,9002,,\"SAMPLE, PATIENT TWO\",,\"Lim, Nadia, MD\",,\"6,000.00\",,0.00,,\nO,12\/03\/2026,,9003,,\"SAMPLE, PATIENT THREE\",,\"Dizon, Carla, RN\",,\"1,000.00\",,0.00,,\nO,12\/03\/2026,,9004,,\"SAMPLE, PATIENT FOUR\",,\"Lim, Nadia, MD - Attending\",,\"2,500.00\",,\"2,500.00\",,0.00,\nO,12\/03\/2026,,9005,,\"SAMPLE, PATIENT FIVE\",,\"Lim, Nadia, MD\",,\"4,000.00\",,\"1,500.00\",,\"2,500.00\",\nTotal \u003E\u003E,,,,,,,,,\"52,206.40\",,\"4,000.00\",,\"48,206.40\"\n","apv-radiology.csv":"Sample Hospital\nRadiology professional fees\nAPV No.,Date,Doctor,Patient,Gross PF,Other Deductions\nRAD-1024,12\/15\/2026,\"Dr. Maria L. Santos, MD\",Sample patient A,\"25,000.00\",\nRAD-1025,12\/15\/2026,\"Reyes, Antonio\",Sample patient B,\"18,450.50\",500.00\nRAD-1026,12\/16\/2026,\"Dr. Maria L. Santos, MD\",Sample patient C,\"7,333.33\",\nRAD-1026,12\/16\/2026,\"Santos, Maria L.\",Sample patient C,\"7,333.33\",\nRAD-1027,12\/16\/2026,\"Dr. Nadia Lim\",Sample patient D,\"9,000.00\",\n,,TOTAL,,\"67,117.16\",500.00\n","apv-surgery.csv":"APV No.,Date,Doctor,Particulars,Gross PF,Other Deductions\nSUR-0310,12\/17\/2026,\"Dra. Elena P. Cruz\",Appendectomy,\"60,000.00\",\"2,000.00\"\nSUR-0311,12\/18\/2026,\"Dr. Antonio Reyes\",Surgical assist,\"15,000.00\",\n","pf-summary.xlsx":"UEsDBBQAAAAIAPI7n11Gx01IlQAAAM0AAAAQAAAAZG9jUHJvcHMvYXBwLnhtbE3PTQvCMAwG4L9SdreZih6kDkQ9ip68zy51hbYpbYT67+0EP255ecgboi6JIia2mEXxLuRtMzLHDUDWI\/o+y8qhiqHke64x3YGMsRoPpB8eA8OibdeAhTEMOMzit7Dp1C5GZ3XPlkJ3sjpRJsPiWDQ6sScfq9wcChDneiU+ixNLOZcrBf+LU8sVU57mym\/8ZAW\/B7oXUEsDBBQAAAAIAPI7n1339weu7gAAACsCAAARAAAAZG9jUHJvcHMvY29yZS54bWzNksFqwzAMhl9l+J4oTiADk+aysVMLgxU2djO22prFjrE1kr79HK9NGdsD7Gjp96dPoE55ocaAz2H0GMhgvJvt4KJQfsNORF4ARHVCK2OZEi41D2OwktIzHMFL9SGPCHVVtWCRpJYkYQEWfiWyvtNKqICSxnDBa7Xi\/WcYMkwrwAEtOorASw6sXyb68zx0cAMsMMJg43cB9UrM1T+xuQPskpyjWVPTNJVTk3NpBw5vu+1LXrcwLpJ0CtOvaASdPW7YdfJr8\/C4f2J9XdVtweui4fvqXjRcNO374vrD7yZsR20O5h8bXwX7Dn7dRf8FUEsDBBQAAAAIAPI7n12ZXJwjEAYAAJwnAAATAAAAeGwvdGhlbWUvdGhlbWUxLnhtbO1aW3PaOBR+76\/QeGf2bQvGNoG2tBNzaXbbtJmE7U4fhRFYjWx5ZJGEf79HNhDLlg3tkk26mzwELOn7zkVH5+g4efPuLmLohoiU8nhg2S\/b1ru3L97gVzIkEUEwGaev8MAKpUxetVppAMM4fckTEsPcgosIS3gUy9Zc4FsaLyPW6rTb3VaEaWyhGEdkYH1eLGhA0FRRWm9fILTlHzP4FctUjWWjARNXQSa5iLTy+WzF\/NrePmXP6TodMoFuMBtYIH\/Ob6fkTlqI4VTCxMBqZz9Wa8fR0kiAgsl9lAW6Sfaj0xUIMg07Op1YznZ89sTtn4zK2nQ0bRrg4\/F4OLbL0otwHATgUbuewp30bL+kQQm0o2nQZNj22q6RpqqNU0\/T933f65tonAqNW0\/Ta3fd046Jxq3QeA2+8U+Hw66JxqvQdOtpJif9rmuk6RZoQkbj63oSFbXlQNMgAFhwdtbM0gOWXin6dZQa2R273UFc8FjuOYkR\/sbFBNZp0hmWNEZynZAFDgA3xNFMUHyvQbaK4MKS0lyQ1s8ptVAaCJrIgfVHgiHF3K\/99Ze7yaQzep19Os5rlH9pqwGn7bubz5P8c+jkn6eT101CznC8LAnx+yNbYYcnbjsTcjocZ0J8z\/b2kaUlMs\/v+QrrTjxnH1aWsF3Pz+SejHIju932WH32T0duI9epwLMi15RGJEWfyC265BE4tUkNMhM\/CJ2GmGpQHAKkCTGWoYb4tMasEeATfbe+CMjfjYj3q2+aPVehWEnahPgQRhrinHPmc9Fs+welRtH2Vbzco5dYFQGXGN80qjUsxdZ4lcDxrZw8HRMSzZQLBkGGlyQmEqk5fk1IE\/4rpdr+nNNA8JQvJPpKkY9psyOndCbN6DMawUavG3WHaNI8ev4F+Zw1ChyRGx0CZxuzRiGEabvwHq8kjpqtwhErQj5iGTYacrUWgbZxqYRgWhLG0XhO0rQR\/FmsNZM+YMjszZF1ztaRDhGSXjdCPmLOi5ARvx6GOEqa7aJxWAT9nl7DScHogstm\/bh+htUzbCyO90fUF0rkDyanP+kyNAejmlkJvYRWap+qhzQ+qB4yCgXxuR4+5Xp4CjeWxrxQroJ7Af\/R2jfCq\/iCwDl\/Ln3Ppe+59D2h0rc3I31nwdOLW95GblvE+64x2tc0LihjV3LNyMdUr5Mp2DmfwOz9aD6e8e362SSEr5pZLSMWkEuBs0EkuPyLyvAqxAnoZFslCctU02U3ihKeQhtu6VP1SpXX5a+5KLg8W+Tpr6F0PizP+Txf57TNCzNDt3JL6raUvrUmOEr0scxwTh7LDDtnPJIdtnegHTX79l125COlMFOXQ7gaQr4Dbbqd3Do4npiRuQrTUpBvw\/npxXga4jnZBLl9mFdt59jR0fvnwVGwo+88lh3HiPKiIe6hhpjPw0OHeXtfmGeVxlA0FG1srCQsRrdguNfxLBTgZGAtoAeDr1EC8lJVYDFbxgMrkKJ8TIxF6HDnl1xf49GS49umZbVuryl3GW0iUjnCaZgTZ6vK3mWxwVUdz1Vb8rC+aj20FU7P\/lmtyJ8MEU4WCxJIY5QXpkqi8xlTvucrScRVOL9FM7YSlxi84+bHcU5TuBJ2tg8CMrm7Oal6ZTFnpvLfLQwJLFuIWRLiTV3t1eebnK56Inb6l3fBYPL9cMlHD+U751\/0XUOufvbd4\/pukztITJx5xREBdEUCI5UcBhYXMuRQ7pKQBhMBzZTJRPACgmSmHICY+gu98gy5KRXOrT45f0Usg4ZOXtIlEhSKsAwFIRdy4+\/vk2p3jNf6LIFthFQyZNUXykOJwT0zckPYVCXzrtomC4Xb4lTNuxq+JmBLw3punS0n\/9te1D20Fz1G86OZ4B6zh3OberjCRaz\/WNYe+TLfOXDbOt4DXuYTLEOkfsF9ioqAEativrqvT\/klnDu0e\/GBIJv81tuk9t3gDHzUq1qlZCsRP0sHfB+SBmOMW\/Q0X48UYq2msa3G2jEMeYBY8wyhZjjfh0WaGjPVi6w5jQpvQdVA5T\/b1A1o9g00HJEFXjGZtjaj5E4KPNz+7w2wwsSO4e2LvwFQSwMEFAAAAAgA8jufXYijD93uAQAAtwQAABgAAAB4bC93b3Jrc2hlZXRzL3NoZWV0MS54bWyVlN9vmzAQx\/8Vi4c9xkADaztAIjRVooWCgLTqoxOOHypgZpxk++9nkwbRKUTag8Xd+e57n0O2rRNlH10BwNHvumo6Wyk4bx8x7vYF1KSb0RYasZNRVhMuXJbjrmVA0r6orrCuqiauSdkojtXHQuZY9MCrsoGQoe5Q14T9WUBFT7aiKZdAVOYFlwHsWC3JIQa+bUMmPDyopGUNTVfSBjHIbMXVHj1T5vcJryWcupGN5CQ7Sj+ks05tRZVAUMGeSwUiPkfwoKqkkMD49ampDC1l4di+qD\/3s4tZdqQDj1ZvZcoLW7lXUAoZOVQ8oqcVfM5jDIBPhBPHYvSEmJzTsfbSkL1FXtnI\/xNzJuKlaMSd2PXDzRKtgjhcJ+7GwlywyC28F0vIDFr6oKVPaIXPKN76vhu9o806Tm5o3Q1ad5NaX8v77MVUtusH25fkSoU3VREtBefP+AbjfGCcT2h4bry6RnnOlyfz6GhzXVMtfBwzTemJ\/\/cSvC79xTJCuqqbN+CMAc6YENu4iyBykyB6v4ZojBCNh3tjZmj\/QE7p\/gekOUCaE2JJIM7ct5z\/kOsapzni1FXt4QvouRkeHXt5pX3C8rLpUAWZKFVn38Uk7HxNzg6nbf8k7CjntO7NQrwswGSC2M8o5RdH3tLhrXL+AlBLAwQUAAAACADyO59dE3Ada1ICAADXBgAAGAAAAHhsL3dvcmtzaGVldHMvc2hlZXQyLnhtbJWVUY+iMBDHv0rDsyuIgN4GSRDYaE6UAO5lH6tUbRZar9T17j79tbgSNGL0gTDTzvynP2ZS7CNln+UOIQ7+FDkpR8qO8\/2rqpbrHSpg2aV7RMTOhrICcuGyrVruGYJZlVTkqq5pllpATBTHrtYi5tj0wHNMUMRAeSgKyP6OUU6PI6WnnBdivN1xuaA69h5uUYL4ch8x4am1SoYLREpMCWBoM1Lc3qs\/lPFVwDtGx7JhA0myovRTOtNspGjyQChHay4VoHh9IQ\/luRQSx\/j9ranUJWVi0z6rv1XsgmUFS+TR\/BfO+G6kDBWQoQ085Dymxwn65jHrA\/qQQ8dm9AiY5HTstTRkbRGHifw+CWdiHYtC3EncMJoFYLJIomnqzmyVi7PILXUtHiFTa+m1lt6i5bnJBCTLMHTjDzCbJukdtX6t1m9R8900uBSo4sdt8ZH7EQbzFKSLG1leW5YbLpbz9EaG35YRB4LvZ3KHzajZDNHxavyEkpzUL8ew+qZlq19NIqOtN5BwWnZACBmGYNYVln+LzWjo\/zA17VLeb5OP3kDVsfniPQjHQQx0TbfuYJk1lvkQlvkEFngBLueIZJhsbyGajVr60LxGbCv1LKJVI1oPIVpts4v\/UdIBHmQ57IB4fgvJuuzaFVGb8rNEg5po8BDRoKXuDBcdMIcZhrJdL8mBbRElt7gGTa7eNVeb\/rNcwzOXN2zU6xl6o+IpQW1ci\/LKF2O3xaQEOdqIPK07EMPDTtfoyeF0X32nFeWcFpW5E38exGSA2N9Qys+OvMXrf5nzH1BLAwQUAAAACADyO59d4pRDFwoCAADqBAAAGAAAAHhsL3dvcmtzaGVldHMvc2hlZXQzLnhtbJ2U246bMBCGX8XiolerOOGQPZQgkUDUqBAikt2ql06YBGsBU+OE9u1rkwSxFVRVLxAz45l\/5jPYds34e5UCCPQzz4pqpqVClC8YV4cUclKNWAmFXDkynhMhXX7CVcmBJE1RnmF9PJ7inNBCc+wmtuGOzc4iowVsOKrOeU74rzlkrJ5pE+0eiOkpFSqAHbskJ9iCeC03XHq4VUloDkVFWYE4HGeaO3nxTJXfJLxRqKuOjRTJnrF35aySmTZWA0EGB6EUiHxdYAFZpoTkGD9umlrbUhV27bv6smGXLHtSwYJl32gi0pn2pKEEjuSciZjVX+DGY7UDekQQx+asRlxxOvZBGaq3zKOF2p+t4DJOZSPheO7Ot7GQAygfH27586H80PdWCzdAmzha+tvtKlq7QU\/9YqjeDaPX9a6nwhuqiP3Qjb9uP5ZgCdhS6i2lLne4+dy9SgUmfaj6QHpA8we0JgklDyj00CJYrRV6H+1VQv2LF8e0LGNkPdr40qUbarJZosCdR7G7i+LvaB29+eHcj5E+1qd\/ITZaYqNDfOs\/Nazpx+5z458Q+8iMjvLENCajZ+sPsiHt\/yMzWzJzQHcX7dzg00l8Vk\/fyGZnZOv5yRpZk3bkay\/cOSnqFggJP9GiQhkcZeV49GhpiF9P1tURrGw2ec+EYHljpvIyAq4S5PqRMXF31MFurzfnN1BLAwQUAAAACADyO59dE5KmhYcCAADHCgAADQAAAHhsL3N0eWxlcy54bWzdVk2PmzAQ\/SuI+9ZJ6KIQhRyKFKlSW620e+jViU2w5A9qzCrpr68HsyTselbaqqeCIsbzeG8+PBbZdu4i+WPDuUvOSuquTBvn2g0h3bHhinafTMu1R2pjFXV+aU+kay2nrAOSkmS1WOREUaHT3Vb3aq9clxxNr12ZriZXEh5fWZku889pEuQqw3iZXvx1p9QdY0mzUWrTdSmJ8u7nPKUIYwTY8D4ZY++2tdHXFJZpcHhBqnjyTGWZVlSKgxXAqqkS8hLcK3AcjTQ2cb52DmTv6X4HeBlW0JZRRwlt7BA7RBgekICQctYDcOy2LXWOW733i4EzON9AyWg\/XVqfwcnSy3J1n14Jw8MHORjLuJ3VGVy7reS18wQrTg08nWkJgM4Z5Q0m6MloOuTwwhgNL3vkUj7CTPysZ9rn+mYrFrARejJ9QqMZZMIC9G\/VgvaN7OqvZJNWPBv3pffV6GH9qzeOP1hei\/OwPtdT\/Jn6OD\/\/Up+MFd20bda0yZvA8JXpD5heeZVIDr2QTuhx1QjGuH7TOy\/v6MGf0pm+f5\/xmvbSPU1gmV7t75yJXhXTWw9Q1vjW1f4GM7LMp8n3sYRm\/MxZNS7t6TCYiTd81PECwmtkP1xxBOMELI4AhsXBMsA4gYXF+Z\/qWaP1BAzLbR1F1ihnjXICK4ZUw43FiXMKf8UrLYosy3Oso1UVzaDC+pbn8IurYbkBA4sDkT7Wa3y38Ql5fw6wPX1vQrBK8UnEKsV7DUi8b8AoivhuY3GAge0CNjsQPx4HZirOyTLYVSw37ATjSFFgCMxifEbzHOlODnd8f7BTkmVFEUcAi2eQZRgCpxFHsAwgBwzJsuE7+Op7RF6+U+T613X3B1BLAwQUAAAACADyO59dl4q7HMAAAAATAgAACwAAAF9yZWxzLy5yZWxznZK5bsMwDEB\/xdCeMAfQIYgzZfEWBPkBVqIP2BIFikWdv6\/apXGQCxl5PTwS3B5pQO04pLaLqRj9EFJpWtW4AUi2JY9pzpFCrtQsHjWH0kBE22NDsFosPkAuGWa3vWQWp3OkV4hc152lPdsvT0FvgK86THFCaUhLMw7wzdJ\/MvfzDDVF5UojlVsaeNPl\/nbgSdGhIlgWmkXJ06IdpX8dx\/aQ0+mvYyK0elvo+XFoVAqO3GMljHFitP41gskP7H4AUEsDBBQAAAAIAPI7n13S8jSSXgEAAD4DAAAPAAAAeGwvd29ya2Jvb2sueG1stZJva8IwEMa\/SskHWGvdhIkVOmVT0CnWCXuZtld7mD8lSXXz0y9NKesYjL3xVXLPhcvvnrvJRapTKuXJ++BM6IiUxlRj39dZCZzqO1mBsJlCKk6NDdXR15UCmusSwHDmh0Ew8jlFQaaTrtZW+f1AGsgMSmHFRjggXPR3vgm9M2pMkaH5jIi7MyAeR4Ecr5BHJCCeLuVlIRVepTCUJZmSjEVk0CYOoAxmv+SkgdzTVDvF0HRHLUhERoEtWKDSxr1w9allPIN93Ea1kc\/IDKg5NfCiZF2hODZlbBd+rw3nQ3e2Jo7Vf2yURYEZzGVWcxCm9VEBawCFLrHSxBOUQ0SSt\/U63r03HdkvlnnbnbFYPa\/UGG1CLXMHeDuYWZwseiThHyThbUlW8dNmF+83P5wZ\/sEzdKPr5pVDgQLyV1tLW93uTrZVXnM4h8P7h8Gj3ZGasZnVNmIlad6Nv1vd6RdQSwMEFAAAAAgA8jufXbts6uy6AAAAGgMAABoAAAB4bC9fcmVscy93b3JrYm9vay54bWwucmVsc8WTOQ6DMBBFr4J8AIYlSREBVRraiAtYMCxiseWZKHD7ECjAUoo0iMr6Y\/n9V4yjJ3aSGzVQ3Whyxr4bKBY1s74DUF5jL8lVGof5plSmlzxHU4GWeSsrhMDzbmD2DJFEe6aTTRr\/IaqybHJ8qPzV48A\/wPBWpqUakYWTSVMhxwLGbhsTLIfvzmThpEUsTFr4As4WCiyh4Hyh0BIKDxQinjqkzWbNVv3lwHqe3+LWvsR1aC\/J9esA1ldIPlBLAwQUAAAACADyO59dpvxKWyMBAADfBAAAEwAAAFtDb250ZW50X1R5cGVzXS54bWzNlM9OwzAMxl+l6nVqMobEAa27AFfYgRcIjbtGzT\/F3ujeHrfdJoFGxTQkuDRqbH8\/x5+S5es+Amadsx7LvCGK91Ji1YBTKEIEz5E6JKeIf9NGRlW1agNyMZ\/fySp4Ak8F9Rr5avkItdpayp463kYTfJknsJhnD2NizypzFaM1lSKOy53XXyjFgSC4csjBxkSccUIuzxL6yPeAQ93LDlIyGrK1SvSsHGfJzkqkvQUU0xJnegx1bSrQodo6LhEYEyiNDQA5K0bR2TSZeMIwfm+u5g8yU0DOXKcQkR1LcDnuaElfXUQWgkRm+ognIktffT7o3dagf8jm8b6H1A5+oByW62f82eOT\/oV9LP5JH7d\/2MdbCO1vX7l+FU4Zf+TL4V1bfQBQSwECFAMUAAAACADyO59dRsdNSJUAAADNAAAAEAAAAAAAAAAAAAAAgAEAAAAAZG9jUHJvcHMvYXBwLnhtbFBLAQIUAxQAAAAIAPI7n1339weu7gAAACsCAAARAAAAAAAAAAAAAACAAcMAAABkb2NQcm9wcy9jb3JlLnhtbFBLAQIUAxQAAAAIAPI7n12ZXJwjEAYAAJwnAAATAAAAAAAAAAAAAACAAeABAAB4bC90aGVtZS90aGVtZTEueG1sUEsBAhQDFAAAAAgA8jufXYijD93uAQAAtwQAABgAAAAAAAAAAAAAAICBIQgAAHhsL3dvcmtzaGVldHMvc2hlZXQxLnhtbFBLAQIUAxQAAAAIAPI7n10TcB1rUgIAANcGAAAYAAAAAAAAAAAAAACAgUUKAAB4bC93b3Jrc2hlZXRzL3NoZWV0Mi54bWxQSwECFAMUAAAACADyO59d4pRDFwoCAADqBAAAGAAAAAAAAAAAAAAAgIHNDAAAeGwvd29ya3NoZWV0cy9zaGVldDMueG1sUEsBAhQDFAAAAAgA8jufXROSpoWHAgAAxwoAAA0AAAAAAAAAAAAAAIABDQ8AAHhsL3N0eWxlcy54bWxQSwECFAMUAAAACADyO59dl4q7HMAAAAATAgAACwAAAAAAAAAAAAAAgAG\/EQAAX3JlbHMvLnJlbHNQSwECFAMUAAAACADyO59d0vI0kl4BAAA+AwAADwAAAAAAAAAAAAAAgAGoEgAAeGwvd29ya2Jvb2sueG1sUEsBAhQDFAAAAAgA8jufXbts6uy6AAAAGgMAABoAAAAAAAAAAAAAAIABMxQAAHhsL19yZWxzL3dvcmtib29rLnhtbC5yZWxzUEsBAhQDFAAAAAgA8jufXab8SlsjAQAA3wQAABMAAAAAAAAAAAAAAIABJRUAAFtDb250ZW50X1R5cGVzXS54bWxQSwUGAAAAAAsACwDKAgAAeRYAAAAA","payment-tracker.xlsx":"UEsDBBQAAAAIAMQ8n11Gx01IlQAAAM0AAAAQAAAAZG9jUHJvcHMvYXBwLnhtbE3PTQvCMAwG4L9SdreZih6kDkQ9ip68zy51hbYpbYT67+0EP255ecgboi6JIia2mEXxLuRtMzLHDUDWI\/o+y8qhiqHke64x3YGMsRoPpB8eA8OibdeAhTEMOMzit7Dp1C5GZ3XPlkJ3sjpRJsPiWDQ6sScfq9wcChDneiU+ixNLOZcrBf+LU8sVU57mym\/8ZAW\/B7oXUEsDBBQAAAAIAMQ8n12ksV207wAAACsCAAARAAAAZG9jUHJvcHMvY29yZS54bWzNksFqwzAMhl9l+J7ISaArJvVlpacNBits7GZktTWLE2NrJH37JVmbMrYH2NHS70+fQDUGhV2k59gFiuwo3Q2+aZPCsBEn5qAAEp7Im5SPiXZsHrroDY\/PeIRg8MMcCUopV+CJjTVsYAJmYSEKXVtUGMlwFy94iws+fMZmhlkEashTywmKvAChp4nhPDQ13AATjCn69F0guxDn6p\/YuQPikhySW1J93+d9NefGHQp4e3p8mdfNXJvYtEjjr+QUnwNtxHXya\/Ww3e+ELmW5yooyq4q9vFfVWsn1++T6w+8m7DvrDu4fG18FdQ2\/7kJ\/AVBLAwQUAAAACADEPJ9dmVycIxAGAACcJwAAEwAAAHhsL3RoZW1lL3RoZW1lMS54bWztWltz2jgUfu+v0Hhn9m0LxjaBtrQTc2l227SZhO1OH4URWI1seWSRhH+\/RzYQy5YN7ZJNups8BCzp+85FR+foOHnz7i5i6IaIlPJ4YNkv29a7ty\/e4FcyJBFBMBmnr\/DACqVMXrVaaQDDOH3JExLD3IKLCEt4FMvWXOBbGi8j1uq0291WhGlsoRhHZGB9XixoQNBUUVpvXyC05R8z+BXLVI1lowETV0EmuYi08vlsxfza3j5lz+k6HTKBbjAbWCB\/zm+n5E5aiOFUwsTAamc\/VmvH0dJIgILJfZQFukn2o9MVCDINOzqdWM52fPbE7Z+Mytp0NG0a4OPxeDi2y9KLcBwE4FG7nsKd9Gy\/pEEJtKNp0GTY9tqukaaqjVNP0\/d93+ubaJwKjVtP02t33dOOicat0HgNvvFPh8Ouicar0HTraSYn\/a5rpOkWaEJG4+t6EhW15UDTIABYcHbWzNIDll4p+nWUGtkdu91BXPBY7jmJEf7GxQTWadIZljRGcp2QBQ4AN8TRTFB8r0G2iuDCktJckNbPKbVQGgiayIH1R4Ihxdyv\/fWXu8mkM3qdfTrOa5R\/aasBp+27m8+T\/HPo5J+nk9dNQs5wvCwJ8fsjW2GHJ247E3I6HGdCfM\/29pGlJTLP7\/kK6048Zx9WlrBdz8\/knoxyI7vd9lh99k9HbiPXqcCzIteURiRFn8gtuuQROLVJDTITPwidhphqUBwCpAkxlqGG+LTGrBHgE323vgjI342I96tvmj1XoVhJ2oT4EEYa4pxz5nPRbPsHpUbR9lW83KOXWBUBlxjfNKo1LMXWeJXA8a2cPB0TEs2UCwZBhpckJhKpOX5NSBP+K6Xa\/pzTQPCULyT6SpGPabMjp3QmzegzGsFGrxt1h2jSPHr+BfmcNQockRsdAmcbs0YhhGm78B6vJI6arcIRK0I+Yhk2GnK1FoG2camEYFoSxtF4TtK0EfxZrDWTPmDI7M2Rdc7WkQ4Rkl43Qj5izouQEb8ehjhKmu2icVgE\/Z5ew0nB6ILLZv24fobVM2wsjvdH1BdK5A8mpz\/pMjQHo5pZCb2EVmqfqoc0PqgeMgoF8bkePuV6eAo3lsa8UK6CewH\/0do3wqv4gsA5fy59z6XvufQ9odK3NyN9Z8HTi1veRm5bxPuuMdrXNC4oY1dyzcjHVK+TKdg5n8Ds\/Wg+nvHt+tkkhK+aWS0jFpBLgbNBJLj8i8rwKsQJ6GRbJQnLVNNlN4oSnkIbbulT9UqV1+WvuSi4PFvk6a+hdD4sz\/k8X+e0zQszQ7dyS+q2lL61JjhK9LHMcE4eyww7ZzySHbZ3oB01+\/ZdduQjpTBTl0O4GkK+A226ndw6OJ6YkbkK01KQb8P56cV4GuI52QS5fZhXbefY0dH758FRsKPvPJYdx4jyoiHuoYaYz8NDh3l7X5hnlcZQNBRtbKwkLEa3YLjX8SwU4GRgLaAHg69RAvJSVWAxW8YDK5CifEyMRehw55dcX+PRkuPbpmW1bq8pdxltIlI5wmmYE2eryt5lscFVHc9VW\/Kwvmo9tBVOz\/5ZrcifDBFOFgsSSGOUF6ZKovMZU77nK0nEVTi\/RTO2EpcYvOPmx3FOU7gSdrYPAjK5uzmpemUxZ6by3y0MCSxbiFkS4k1d7dXnm5yueiJ2+pd3wWDy\/XDJRw\/lO+df9F1Drn723eP6bpM7SEycecURAXRFAiOVHAYWFzLkUO6SkAYTAc2UyUTwAoJkphyAmPoLvfIMuSkVzq0+OX9FLIOGTl7SJRIUirAMBSEXcuPv75Nqd4zX+iyBbYRUMmTVF8pDicE9M3JD2FQl867aJguF2+JUzbsaviZgS8N6bp0tJ\/\/bXtQ9tBc9RvOjmeAes4dzm3q4wkWs\/1jWHvky3zlw2zreA17mEyxDpH7BfYqKgBGrYr66r0\/5JZw7tHvxgSCb\/NbbpPbd4Ax81KtapWQrET9LB3wfkgZjjFv0NF+PFGKtprGtxtoxDHmAWPMMoWY434dFmhoz1YusOY0Kb0HVQOU\/29QNaPYNNByRBV4xmbY2o+ROCjzc\/u8NsMLEjuHti78BUEsDBBQAAAAIAMQ8n13BbPYgXAEAAH8CAAAYAAAAeGwvd29ya3NoZWV0cy9zaGVldDEueG1shVLZbsIwEPwVyx+AQyXaCiWROIRAKoc42mdDNomFj9RemvbvawcSUalVn7y73pmdWTuujT27EgDJp5LaJbRErIaMuVMJirueqUD7m9xYxdGntmCussCzBqQke4iiR6a40DSNm9rGprG5oBQaNpa4i1Lcfo1BmjqhfdoWtqIoMRRYGle8gB3godpYn7GOJRMKtBNGEwt5Qkf94aTpbxpeBdTuLibBydGYc0gWWUKjIAgknDAwcH98wASkDERexvuNk3YjA\/A+btlnjXfv5cgdTIx8ExmWCX2mJIOcXyRuTT2Hm59BJ3DKkaexNTWxwWcan0IQZvs+ocN+dmh9XfhBmC7Xq\/08ZugVhAI73QDjvwD79X70QjYzMlquD6v9L9DJP9DRYvoTxbzadgNX+eFpltwWQjsiIfdsUe9pQIm92r0maKrmaY8G0agmLP0PARsa\/H1uDLZJ2Hb359JvUEsDBBQAAAAIAMQ8n12pIb1gWwQAAKIWAAAYAAAAeGwvd29ya3NoZWV0cy9zaGVldDIueG1slZhtc6I6GIb\/SsbPrbyoqDvqDGqp7LHqoN2d\/ZhCVKZAPCHq2f31J1HLqpMHAzOdEuS6Q55cDTW9I2Wf+ZYQjv5Lkyzv17ac774ZRh5uSYrzOt2RTHyypizFXDTZxsh3jODoBKWJYZumY6Q4zmqD3unagg16dM+TOCMLhvJ9mmL2e0gSeuzXrNrXhSDebLm8YAx6O7whS8LfdwsmWkaREsUpyfKYZoiRdb\/mWt98y5bA6Y4fMTnmV+dIDuWD0k\/Z8KN+zZRPRBISchmBxa8DGZEkkUniOf69hNaKPiV4ff6V7p0GLwbzgXMyosnPOOLbfq1TQxFZ433CA3qckMuAWsUDjjHHgx6jR8TkQAe9UJ7IvsV9cSYLtORMXI9FR3wwcpeTnsHFA8i2EYofwRYBdhFgAwFTGuIEBWRdRzNav406kUOIHGIebgWkYEYQ4+2zKM42yA1Dus840OUYwt1UUgriBSLGJOdxhk+TWd6ppxMxxNmngn0FWcwJGgnzOYkU3ATilhzzfa4gfIgICM5pVqJCo1ChAUQsZs+mbZu282yKw1K5AKHj+A\/NntAIswQ\/oWCmcgJizatD1en4DMql4jCwxE0943A99aW5tjiAXA8Cly+j98Bf\/UJDd\/YPGs2DxTxwV\/5cNapXEZKflqjiEZuO2W7cPuMELDnNhRnIQAtGQ5LnSkt8kPaQ\/PtH393Zuxv8QnLuSgxoFgY0tQywVQZA6DROn9AMR7GY\/7cxekbLPduQeyPPJkAZD01o3ppg3ZlQmnsxQTUoDwIrmdDUMgEsvZYJIF3NhFZhQkvLhIbKBAh9xSyUFgQ4lWvC21ilAAQ\/VKB1q4B9pwCc22hYdqMpYpsqAyDuNPFzD60mL2gx8af+YuHPXpC\/nLqz8VKlQUtLA7DuWhqAdDUNnEIDR0sDVeWGELrEGae5mH\/MYoymdcgEiH9ognNrwl2FX0pzpQotp91RqQAOqMpi4GhZAJZdywKQrmZBu7CgrWVBS2UBhAbkNxESuMKFLKaQAxD90IH2rQPNOwdKcy8vhK7KAQis5EBbywGw6FoOgHQ1BzqFAx0tBxyVAxD6RliIIzH53ylJ0EKsBMHbSqUBFPBQg86tBq07DUpzLxqorPYgsJIGHS0NwLpraQDS1TToFhp0tTRoqzSA0Bk+YMaEBn4mlwT1SgDBDxXo3irg3ClQmntRQCW1B4GVFOhqKQDWXEsBkK6mgGX+3XMwtSRQvUSHIDsPcboTEkz3MSgBCD+04EIWGrTvNChPvnigstoDyUoiyBQNE+DKa6kA4xVduNp\/gjagbl1QvUyHMEsY+fOEVnEGbhqA7GMVrFsVOvcqlCZfVFD+gwiS1VSw9FQAi\/elgp8dcBJHSLnVtU8\/CFM6AuZWdKTYYhxb9tVYumbj7xp8JoyrDU65eyu+GWziLEcJWQvMrLfF1xp23hA9NzjdnQr0QTmn6el0S3BEmLxBfL6mlH815H5ssS09+B9QSwMEFAAAAAgAxDyfXa3pLcZ+AwAAFRAAABgAAAB4bC93b3Jrc2hlZXRzL3NoZWV0My54bWyVmFFv2jAUhf+KlZe9UBICBFoBEoRSspWAQrtpj25iIGoSM9vAtl8\/O6UZIF9IIlWNg8+xfc+HwfQOlL3zDSEC\/U6TjPeNjRDbB9Pk4YakmNfplmTylRVlKRayydYm3zKCo1yUJqZtWY6Z4jgzBr382YINenQnkjgjC4b4Lk0x+zMiCT30jYbx+SCI1xuhHpiD3havyZKI1+2CyZZZuERxSjIe0wwxsuobw8aDd6\/65x2+x+TAT+6RWskbpe+q4UV9w1ITIgkJhXLA8t+euCRJlJGcxq+jp1EMqYSn95\/uk3ztci1vmBOXJj\/iSGz6RtdAEVnhXSICepiS43raxQTHWOBBj9EDYmqdg16obtTYsl+cqfosBZPPYzmQGLjD5bRnCjkB1TZD+Se1hYFdGNiAwTMNcYICsqojn9bPrXLlCFL6OCWa\/i7Uf7LLojhbo2EY0l0mgOHGkHyYKpVG8QgpxoSLOMN5kNcHnZSxGOHsXaN9ArVYEORK6AWJNLoppFsKLHZco\/AgRUAwp9kVDJoFBk3AYuHfWU3bsp07S14NHQeQdBz\/pVkNuZglGAW+DglIap1cujHHH0K1SewHDdmpZ+5Pk4d8v9jyAjwnkGj56L4G3stPNBr635A7DxbzYPjizXUrepImPN+Yium1nIYa73R+U7DalEsokIkWjIaEcy0gHqieIPW2R5PHUfA6DH4ilduV9FtF+q1S6du69CHpc5zWkI+jGNfQbKwLH1LeDL91Hv5FcR9h306nYTdbwEomkG40nqNX31Pp15Dnu7qN4qlVKnewzqVyB9UVc28XubdL5d7U5Q5JZ4SFOKI19JWSBC0wD3c4qaFg9qJjAHK5yUD7nAH7goGrvsdNoK2DABJW2gTapWAAi18KBlBdEQangMEpBUNLBwMk9fEeMyZh8DLCoX0AEt9kwDlnoHnBwFXfIwMdHQOQsBIDTikGwJqXYgBUV2SgUzDQKcWA7p0zgqTzEKdbicDzLgYRgLQ3EeicI9C6QOCq7xEBR4cAJKyEQKcUAmDJSyEAqisi0C0Q6JZCQFc1F5LejLF7HmP7Isarvte+0kHCSjF2S8UIlq1UjKC6Yoz3nzGO70\/m61iN\/yX96G+eHCrVgXmG2TrOOErISsqsekd+vrCPQ+hHQ9BtXoQ3KgRN89uNPLcTpjrI11eUis+GOgMXvwQM\/gFQSwMEFAAAAAgAxDyfXfSDQQ16AgAAlwoAAA0AAAB4bC9zdHlsZXMueG1s3VZdb5swFP0rFu8dSdhQqICHIUWatE2V2oe9OrEJlvzBjKmS\/fr5YkqS1rfSpj2NqOL6Hs65n4iWgztL\/thx7shJST1USedcf5+mw6Hjig4fTM+1R1pjFXX+aI\/p0FtO2QAkJdPNapWnigqd1KUe1U65gRzMqF2VrBcXCbcvzDvzjwkJco1hvErO\/rpT6o4x0t0rdT8MSVqX6axVl63Rt5Lg8MJUcfJMZZU0VIq9FcBqqRLyHNwbcByMNJY4XwsHsvcMvwK8Dicoc9ZRQhs7xQ4RphskIKRcEtgkwVGXPXWOW73zh4kzOd9AZLafzr3P4Gjpeb35lFwI080H2RvLuL2pM7jqUvLWeYIVxw7uzvQpgM4Z5Q0m6NFoOuXwwpgNL3vgUj7CjH+0N9qn9mokKxiIXkyf0GwGmXAA\/Wu1oH0lu\/krWdKLZ+M+j74aPZ1\/jsbxB8tbcZrOp3aJf6M+79G\/1E\/niq7adtO0xUtg+arkO2yxvEiQ\/SikE3o+dYIxrt\/0zss7uvdv3Y2+f57xlo7SPS1glVzsb5yJURXLUw9Q1vzUxf4KO7LOl833sYRm\/MRZMx\/tcT+ZxBs+6nwB4TWym644gnECFkcAw+JgGWCcwMLi\/E\/1bNF6Aoblto0iW5SzRTmBFUOa6YfFiXMKf8UrLYosy3Oso00TzaDB+pbn8BdXw3IDBhYHIv1Zr\/Fp4xvy\/h5gM31vQ7BK8U3EKsV7DUi8b8Aoivi0sTjAwKaA7Q7Ej8eBnYpzsgymiuWGvcE4UhQYArsY39E8R7qTwy8+H+wtybKiiCOAxTPIMgyBtxFHsAwgBwzJsuk7+Op7lL58p9LLv6L1b1BLAwQUAAAACADEPJ9dl4q7HMAAAAATAgAACwAAAF9yZWxzLy5yZWxznZK5bsMwDEB\/xdCeMAfQIYgzZfEWBPkBVqIP2BIFikWdv6\/apXGQCxl5PTwS3B5pQO04pLaLqRj9EFJpWtW4AUi2JY9pzpFCrtQsHjWH0kBE22NDsFosPkAuGWa3vWQWp3OkV4hc152lPdsvT0FvgK86THFCaUhLMw7wzdJ\/MvfzDDVF5UojlVsaeNPl\/nbgSdGhIlgWmkXJ06IdpX8dx\/aQ0+mvYyK0elvo+XFoVAqO3GMljHFitP41gskP7H4AUEsDBBQAAAAIAMQ8n1153D6kWwEAAD8DAAAPAAAAeGwvd29ya2Jvb2sueG1stZJhT8IwEIb\/ytIf4MZQEgkjQRHFCBIQEj92241daHtL24Hy6+22LKImxC98au+95vrcezc4kN7FRDvvQwplIpZbW\/R93yQ5SG6uqADlMhlpya0L9dY3hQaemhzASuGHQdDzJUfFhoO21kL7pwFZSCyScmIlbBAO5jtfhd4eDcYo0H5GrL4LYJ5EhRKPkEYsYJ7J6fBEGo+kLBerRJMQEes0iQ1oi8kfeVVBvvHY1Irl8ZI7kIj1AlcwQ21s\/aKuzx3jHtzjJiotTVBY0GNu4VFTWaDaVmVcF\/5JG7UP7dmY2Nf\/sZGyDBMYU1JKULbxUYOoAJXJsTDMU1xCxFbr2Wy0fK86cl9M06Y767BOvNJ9dAk9TWvAy8E8j+brnzDhGZjwsjCTh7vlL5ruGZpuPbt2YClkqCCdu0rG6W55koX2qqO2OLy+6dy6JSmFuHfaq3ohnrbzb3d3+AVQSwMEFAAAAAgAxDyfXbts6uy6AAAAGgMAABoAAAB4bC9fcmVscy93b3JrYm9vay54bWwucmVsc8WTOQ6DMBBFr4J8AIYlSREBVRraiAtYMCxiseWZKHD7ECjAUoo0iMr6Y\/n9V4yjJ3aSGzVQ3Whyxr4bKBY1s74DUF5jL8lVGof5plSmlzxHU4GWeSsrhMDzbmD2DJFEe6aTTRr\/IaqybHJ8qPzV48A\/wPBWpqUakYWTSVMhxwLGbhsTLIfvzmThpEUsTFr4As4WCiyh4Hyh0BIKDxQinjqkzWbNVv3lwHqe3+LWvsR1aC\/J9esA1ldIPlBLAwQUAAAACADEPJ9dpvxKWyMBAADfBAAAEwAAAFtDb250ZW50X1R5cGVzXS54bWzNlM9OwzAMxl+l6nVqMobEAa27AFfYgRcIjbtGzT\/F3ujeHrfdJoFGxTQkuDRqbH8\/x5+S5es+Amadsx7LvCGK91Ji1YBTKEIEz5E6JKeIf9NGRlW1agNyMZ\/fySp4Ak8F9Rr5avkItdpayp463kYTfJknsJhnD2NizypzFaM1lSKOy53XXyjFgSC4csjBxkSccUIuzxL6yPeAQ93LDlIyGrK1SvSsHGfJzkqkvQUU0xJnegx1bSrQodo6LhEYEyiNDQA5K0bR2TSZeMIwfm+u5g8yU0DOXKcQkR1LcDnuaElfXUQWgkRm+ognIktffT7o3dagf8jm8b6H1A5+oByW62f82eOT\/oV9LP5JH7d\/2MdbCO1vX7l+FU4Zf+TL4V1bfQBQSwECFAMUAAAACADEPJ9dRsdNSJUAAADNAAAAEAAAAAAAAAAAAAAAgAEAAAAAZG9jUHJvcHMvYXBwLnhtbFBLAQIUAxQAAAAIAMQ8n12ksV207wAAACsCAAARAAAAAAAAAAAAAACAAcMAAABkb2NQcm9wcy9jb3JlLnhtbFBLAQIUAxQAAAAIAMQ8n12ZXJwjEAYAAJwnAAATAAAAAAAAAAAAAACAAeEBAAB4bC90aGVtZS90aGVtZTEueG1sUEsBAhQDFAAAAAgAxDyfXcFs9iBcAQAAfwIAABgAAAAAAAAAAAAAAICBIggAAHhsL3dvcmtzaGVldHMvc2hlZXQxLnhtbFBLAQIUAxQAAAAIAMQ8n12pIb1gWwQAAKIWAAAYAAAAAAAAAAAAAACAgbQJAAB4bC93b3Jrc2hlZXRzL3NoZWV0Mi54bWxQSwECFAMUAAAACADEPJ9drektxn4DAAAVEAAAGAAAAAAAAAAAAAAAgIFFDgAAeGwvd29ya3NoZWV0cy9zaGVldDMueG1sUEsBAhQDFAAAAAgAxDyfXfSDQQ16AgAAlwoAAA0AAAAAAAAAAAAAAIAB+REAAHhsL3N0eWxlcy54bWxQSwECFAMUAAAACADEPJ9dl4q7HMAAAAATAgAACwAAAAAAAAAAAAAAgAGeFAAAX3JlbHMvLnJlbHNQSwECFAMUAAAACADEPJ9dedw+pFsBAAA\/AwAADwAAAAAAAAAAAAAAgAGHFQAAeGwvd29ya2Jvb2sueG1sUEsBAhQDFAAAAAgAxDyfXbts6uy6AAAAGgMAABoAAAAAAAAAAAAAAIABDxcAAHhsL19yZWxzL3dvcmtib29rLnhtbC5yZWxzUEsBAhQDFAAAAAgAxDyfXab8SlsjAQAA3wQAABMAAAAAAAAAAAAAAIABARgAAFtDb250ZW50X1R5cGVzXS54bWxQSwUGAAAAAAsACwDKAgAAVRkAAAAA"};
+const sampleFile = (name) => new File([name.endsWith('.xlsx') ? Uint8Array.from(atob(SAMPLES[name]), (c) => c.charCodeAt(0)) : SAMPLES[name]], name);
 
 // ---- Excel files ----
 const broken = () => new UserError('This Excel file can’t be opened. Save it again in Excel and retry.');
@@ -548,7 +549,6 @@ function zip(files) {
   return new Blob([...parts, ...central, end], { type: 'application/vnd.openxmlformats-officedocument.spreadsheetml.sheet' });
 }
 function bankFile(batch, payments, layout) {
-  const e = (s) => String(s).replace(/[\x00-\x08\x0B\x0C\x0E-\x1F]/g, '').replace(/[&<>"']/g, (c) => `&#${c.charCodeAt(0)};`);
   const rows = [];
   if (batch.status !== 'approved') rows.push([['NOT APPROVED. DO NOT UPLOAD TO THE BANK', 2]]);
   if (layout.headings) rows.push(layout.columns.map((c) => [c.heading, 1]));
@@ -556,17 +556,21 @@ function bankFile(batch, payments, layout) {
     const v = { ...p, amount: (p.net / 100).toFixed(2), reference: batch.code, pay_date: batch.pay_date, blank: '' };
     rows.push(layout.columns.map((c) => [v[c.field], c.field === 'amount' ? 3 : 0]));
   }
+  return writeXlsx(layout.sheet, rows, layout.columns.map((c) => (/name|doctor|bank/.test(c.field) ? 34 : 20)));
+}
+function writeXlsx(sheet, rows, widths) {
+  const e = (s) => String(s).replace(/[\x00-\x08\x0B\x0C\x0E-\x1F]/g, '').replace(/[&<>"']/g, (c) => `&#${c.charCodeAt(0)};`);
   const strings = [];
   const ref = (c, r) => (c >= 26 ? String.fromCharCode(64 + Math.floor(c / 26)) : '') + String.fromCharCode(65 + (c % 26)) + (r + 1);
   const data = rows.map((cells, r) => `<row r="${r + 1}">${cells.map(([v, s], c) => (v === '' ? '' : s === 3 ? `<c r="${ref(c, r)}" s="3"><v>${v}</v></c>` : `<c r="${ref(c, r)}" s="${s}" t="s"><v>${strings.push(v) - 1}</v></c>`)).join('')}</row>`).join('');
-  const cols = layout.columns.map((c, i) => `<col min="${i + 1}" max="${i + 1}" width="${/name|doctor|bank/.test(c.field) ? 34 : 20}" customWidth="1"/>`).join('');
+  const cols = widths.map((w, i) => `<col min="${i + 1}" max="${i + 1}" width="${w}" customWidth="1"/>`).join('');
   const head = '<?xml version="1.0" encoding="UTF-8" standalone="yes"?>\n', main = 'xmlns="http://schemas.openxmlformats.org/spreadsheetml/2006/main"';
   const rel = 'http://schemas.openxmlformats.org/officeDocument/2006/relationships', pkg = 'http://schemas.openxmlformats.org/package/2006', ct = 'application/vnd.openxmlformats-officedocument.spreadsheetml';
   const font = (x) => `<font>${x}<name val="Calibri"/></font>`, xf = (n, f) => `<xf numFmtId="${n}" fontId="${f}" fillId="0" borderId="0" xfId="0" applyNumberFormat="1" applyFont="1"/>`;
   return zip({
     '[Content_Types].xml': `${head}<Types xmlns="${pkg}/content-types"><Default Extension="rels" ContentType="application/vnd.openxmlformats-package.relationships+xml"/><Default Extension="xml" ContentType="application/xml"/><Override PartName="/xl/workbook.xml" ContentType="${ct}.sheet.main+xml"/><Override PartName="/xl/worksheets/sheet1.xml" ContentType="${ct}.worksheet+xml"/><Override PartName="/xl/styles.xml" ContentType="${ct}.styles+xml"/><Override PartName="/xl/sharedStrings.xml" ContentType="${ct}.sharedStrings+xml"/></Types>`,
     '_rels/.rels': `${head}<Relationships xmlns="${pkg}/relationships"><Relationship Id="rId1" Type="${rel}/officeDocument" Target="xl/workbook.xml"/></Relationships>`,
-    'xl/workbook.xml': `${head}<workbook ${main} xmlns:r="${rel}"><sheets><sheet name="${e(layout.sheet)}" sheetId="1" r:id="rId1"/></sheets></workbook>`,
+    'xl/workbook.xml': `${head}<workbook ${main} xmlns:r="${rel}"><sheets><sheet name="${e(sheet)}" sheetId="1" r:id="rId1"/></sheets></workbook>`,
     'xl/_rels/workbook.xml.rels': `${head}<Relationships xmlns="${pkg}/relationships"><Relationship Id="rId1" Type="${rel}/worksheet" Target="worksheets/sheet1.xml"/><Relationship Id="rId2" Type="${rel}/styles" Target="styles.xml"/><Relationship Id="rId3" Type="${rel}/sharedStrings" Target="sharedStrings.xml"/></Relationships>`,
     'xl/styles.xml': `${head}<styleSheet ${main}><fonts count="3">${font('<sz val="11"/>')}${font('<b/><sz val="11"/>')}${font('<b/><sz val="11"/><color rgb="FFC00000"/>')}</fonts><fills count="2"><fill><patternFill patternType="none"/></fill><fill><patternFill patternType="gray125"/></fill></fills><borders count="1"><border><left/><right/><top/><bottom/><diagonal/></border></borders><cellStyleXfs count="1"><xf numFmtId="0" fontId="0" fillId="0" borderId="0"/></cellStyleXfs><cellXfs count="4">${xf(49, 0)}${xf(0, 1)}${xf(0, 2)}${xf(2, 0)}</cellXfs><cellStyles count="1"><cellStyle name="Normal" xfId="0" builtinId="0"/></cellStyles></styleSheet>`,
     'xl/sharedStrings.xml': `${head}<sst ${main} count="${strings.length}" uniqueCount="${strings.length}">${strings.map((s) => `<si><t xml:space="preserve">${e(s)}</t></si>`).join('')}</sst>`,
@@ -618,6 +622,125 @@ function saveDoctor(s, b, id) {
 function touchOpen(s, id) {
   for (const b of s.batches) if (OPEN.includes(b.status) && s.apvs.some((a) => a.batch_id === b.id && a.doctor_id === id)) b.revision++;
 }
+const TRACKER_FIELDS = {
+  name: { label: 'Name', required: true, names: ['name', 'batch no', 'batch name'] },
+  account_no: { label: 'Destination Account No.', required: true, names: ['destination account no', 'destination account number'] },
+  bank: { label: 'Destination Bank', required: true, names: ['destination bank'] }, status: { label: 'Status', required: true, names: ['status'] },
+  date: { label: 'Date Created', names: ['date created', 'date'] },
+};
+const personKey = (n) => nameKey(withoutRole(n).replace(/(?:[\s,.]+(?:MD|M\.\s?D|RN|RMT|RM|RRT|RXT|RT|NA|PTRP|OTRP|RPM|RPSY|DPDS|O\.?D))+[\s.]*$/iu, ''));
+const bare = (n) => n.replace(/^0+/, '');
+function samePerson(x, y) {
+  if (x === y) return true;
+  let [a, b] = [x.split(' '), y.split(' ')], full = 0;
+  if (a.length > b.length) [a, b] = [b, a];
+  a = a.filter((w) => { const at = b.indexOf(w); if (at < 0) return true; b.splice(at, 1); full += w.length > 1; return false; });
+  for (const w of a) {
+    const at = b.findIndex((v) => v[0] === w[0] && Math.min(v.length, w.length) === 1);
+    if (at < 0) return false;
+    b.splice(at, 1);
+  }
+  return full >= 2;
+}
+/** Same rules as app/tracker.php. */
+function readTracker(sheets) {
+  const lines = []; let unnamed = 0, found = false;
+  for (const { rows } of sheets) {
+    const m = matchColumns(rows, TRACKER_FIELDS);
+    if (m.missing.length) continue;
+    found = true;
+    for (const r of rows.slice(m.headerRow + 1)) {
+      const at = (f) => (f in m.map ? r[m.map[f]] ?? '' : '');
+      if (typeof at('account_no') === 'number' && !(at('account_no') < 1e15)) continue;
+      const account_no = String(at('account_no')).replace(/[\s'’-]/g, ''), bank = String(at('bank')).replace(/\s+/g, ' ').trim().toUpperCase();
+      if (!/^\d{6,30}$/.test(account_no) || bare(account_no).length < 6 || !bank) continue;
+      const name = withoutRole(at('name')), key = personKey(name);
+      if (!key) { unnamed++; continue; }
+      lines.push({ name, key, account_no, bank, status: String(at('status')).trim(), date: toDate(at('date')) || '' });
+    }
+  }
+  return found ? { lines, unnamed } : null;
+}
+function reviewTracker(sheets, doctors) {
+  const t = readTracker(sheets);
+  if (!t) return { tracker: false };
+  const people = new Map(), users = new Map();
+  const use = (no, key, name) => { const u = users.get(bare(no)) ?? users.set(bare(no), new Map()).get(bare(no)); if (!u.has(key)) u.set(key, name); };
+  for (const l of t.lines) { (people.get(l.key) ?? people.set(l.key, []).get(l.key)).push(l); use(l.account_no, l.key, l.name); }
+  for (const d of doctors) if (d.account_no) use(d.account_no, personKey(d.name), d.name);
+  const look = (key) => {
+    const keys = new Set([key]), options = new Map();
+    for (const l of people.get(key)) for (const k of users.get(bare(l.account_no)).keys()) if (people.has(k) && samePerson(key, k)) keys.add(k);
+    for (const k of keys) for (const l of people.get(k)) {
+      const id = `${bare(l.account_no)}|${l.bank}`, o = options.get(id) ?? options.set(id, { bank: l.bank, paid: 0, last: '', status: '', forms: new Map() }).get(id);
+      o.forms.set(l.account_no, (o.forms.get(l.account_no) ?? 0) + 1);
+      if (/processed/i.test(l.status)) o.paid++;
+      if (l.date >= o.last) { o.last = l.date; o.status = l.status; }
+    }
+    const reasons = options.size > 1 ? [`${options.size} different accounts`] : [], out = [];
+    for (const o of options.values()) {
+      const account_no = [...o.forms].sort((a, b) => b[1] - a[1])[0][0], end = account_no.slice(-4), others = [...users.get(bare(account_no))].filter(([k]) => !samePerson(key, k)).map(([, n]) => n);
+      if (others.length) reasons.push(`Account ending ${end} is also used by ${others.slice(0, 3).join(', ')}${others.length > 3 ? ` and ${others.length - 3} more` : ''}`);
+      if (/invalid|blocked/i.test(o.status)) reasons.push(`Last payment to the account ending ${end} failed: ${o.status}`);
+      else if (!o.paid) reasons.push(`No completed payment to the account ending ${end}`);
+      out.push({ account_no, bank: o.bank, paid: o.paid, last: o.last });
+    }
+    return { reasons, options: out.sort((a, b) => b.paid - a.paid || (b.last > a.last) - (b.last < a.last)) };
+  };
+  const r = { tracker: true, lines: t.lines.length, unnamed: t.unnamed, items: [], on_file: 0, missing: [] }, listed = [];
+  for (const d of doctors) {
+    const key = personKey(d.name); listed.push(key);
+    if (d.account_no && d.bank && !people.has(key)) { r.on_file++; continue; }
+    let found;
+    if (people.has(key)) found = look(key);
+    else {
+      const like = [...people.keys()].filter((k) => samePerson(key, k));
+      if (!like.length) { r.missing.push(d.name); continue; }
+      found = { reasons: [`The tracker has a similar name: ${like.map((k) => people.get(k)[0].name).join('; ')}`], options: [] };
+      for (const x of like.map(look)) {
+        for (const o of x.options) if (!found.options.some((y) => JSON.stringify(y) === JSON.stringify(o))) found.options.push(o);
+        found.reasons = [...new Set([...found.reasons, ...x.reasons])];
+      }
+    }
+    const item = { name: d.name, new: false, ...found };
+    if (d.account_no) {
+      const match = found.options.filter((o) => bare(o.account_no) === bare(d.account_no));
+      if (!match.length) { r.items.push({ ...item, state: 'differs', account_no: d.account_no, bank: d.bank }); continue; }
+      if (d.bank) { r.on_file++; continue; }
+      item.options = match.map((o) => ({ ...o, account_no: d.account_no })); // keep the number exactly as it is on file
+    }
+    r.items.push({ ...item, state: item.reasons.length ? 'check' : 'ready' });
+  }
+  const kept = [];
+  for (const key of [...people.keys()].filter((k) => !listed.some((x) => samePerson(k, x))).sort((a, b) => b.length - a.length)) {
+    if (kept.some((k) => samePerson(key, k) && people.get(key).some((l) => users.get(bare(l.account_no)).has(k)))) continue;
+    kept.push(key);
+    const x = look(key);
+    r.items.push({ name: people.get(key).at(-1).name, new: true, ...x, state: x.reasons.length ? 'check' : 'ready' });
+  }
+  r.items.sort((a, b) => a.name.localeCompare(b.name));
+  return r;
+}
+/** Fill in only what is missing, so a list can never replace a bank account already on file. */
+function fillBlanks(s, old, d) {
+  const now = { ...old }, keys = ['tin', 'rate_bp', 'account_no', 'account_name', 'bank'];
+  if (!old.account_no && d.account_no && d.bank) now.bank = ''; // a bank and its account are filled in together
+  for (const k of keys) if ((k !== 'bank' || !now.account_no || now.account_no === d.account_no) && (now[k] == null || now[k] === '') && d[k] != null && d[k] !== '') now[k] = d[k];
+  if (keys.every((k) => (now[k] ?? '') === (old[k] ?? ''))) return false;
+  Object.assign(old, now); log(s, 'doctor changed', null, old.name, old.id); touchOpen(s, old.id);
+  return true;
+}
+function saveAccounts(s, items) {
+  const r = { added: 0, updated: 0, existing: 0 };
+  if (!Array.isArray(items) || !items.length) throw new UserError('There are no accounts to fill in.');
+  for (const i of items) {
+    const d = doctorInput({ name: i.name, account_no: i.account_no, bank: i.bank }), old = s.doctors.find((x) => x.name_key === d.name_key);
+    if (!d.account_no || !d.bank) throw new UserError(`${d.name} needs both a bank and an account number.`);
+    if (old) r[fillBlanks(s, old, d) ? 'updated' : 'existing']++; else { saveDoctor(s, i); r.added++; }
+  }
+  return r;
+}
+
 function importDoctors(s, rows) {
   const m = matchColumns(rows, DOCTOR_FIELDS), r = { added: 0, updated: 0, existing: 0, problems: [] };
   if (m.missing.length) throw new UserError('No Doctor column was found. Use the headings Doctor, TIN, Tax Rate, Account Number, Account Name and Destination Bank.');
@@ -629,12 +752,7 @@ function importDoctors(s, rows) {
       if (typeof v.rate === 'number' && v.rate > 0 && v.rate < 1) throw new UserError('Write the tax rate as a percentage, such as 10, not 0.10.');
       const d = doctorInput(v), old = s.doctors.find((x) => x.name_key === d.name_key);
       if (!old) { saveDoctor(s, v); r.added++; continue; }
-      // Fill in only what is missing, so a list can never replace a bank account already on file.
-      const fill = Object.fromEntries(['tin', 'rate_bp', 'account_no', 'account_name', 'bank'].filter((k) => (k !== 'bank' || !old.account_no || old.account_no === d.account_no) && (old[k] == null || old[k] === '') && d[k] != null && d[k] !== '').map((k) => [k, d[k]]));
-      if (!Object.keys(fill).length) { r.existing++; continue; }
-      Object.assign(old, fill); r.updated++;
-      log(s, 'doctor changed', null, old.name, old.id);
-      touchOpen(s, old.id);
+      r[fillBlanks(s, old, d) ? 'updated' : 'existing']++;
     } catch (e) { if (!(e instanceof UserError)) throw e; r.problems.push(`Row ${i + 1}: ${e.message}`); }
   }
   return r;
@@ -648,8 +766,129 @@ function findBatch(s, id, statuses) {
 }
 function contributed(s, b) {
   const doctors = new Set(s.apvs.filter((a) => a.batch_id === b.id).map((a) => a.doctor_id));
-  return s.events.some((e) => e.user_id === me.id && ((e.batch_id === b.id && ['created', 'imported', 'edited', 'generated'].includes(e.action)) || (e.at >= b.created_at && doctors.has(e.doctor_id))));
+  return s.events.some((e) => e.user_id === me.id && ((e.batch_id === b.id && ['created', 'imported', 'edited', 'generated', 'sent for approval'].includes(e.action)) || (e.at >= b.created_at && doctors.has(e.doctor_id))));
 }
+const RESULT_FIELDS = {
+  ref: { label: 'Local Ref. No.', required: true, names: ['local ref no', 'local reference no', 'local ref number', 'reference no', 'reference number', 'ref no'] },
+  amount: { label: 'Amount', required: true, names: ['amount'] }, account_no: { label: 'Destination Account No.', required: true, names: ['destination account no', 'destination account number'] },
+  date: { label: 'Date Created', required: true, names: ['date created', 'transaction date', 'date'] }, status: { label: 'Status', required: true, names: ['status'] },
+  name: { label: 'Name', names: ['name'] }, reason: { label: 'Reason', names: ['reason', 'remarks'] },
+};
+const payState = (t) => (/invalid|blocked|reject|disapproved|fail|cancel/i.test(t) ? 'failed' : /\bprocessed\b/i.test(t) ? 'paid' : 'pending');
+/** Same rules as app/bankresult.php. */
+function readResults(sheets) {
+  const lines = []; let found = false;
+  for (const { rows } of sheets) {
+    const m = matchColumns(rows, RESULT_FIELDS);
+    if (m.missing.length) continue;
+    found = true;
+    for (const x of rows.slice(m.headerRow + 1)) {
+      const at = (f) => (f in m.map ? x[m.map[f]] ?? '' : ''), ref = String(at('ref')).trim(), amount = toCentavos(at('amount'));
+      const account_no = typeof at('account_no') === 'number' && !(at('account_no') < 1e15) ? '' : String(at('account_no')).replace(/[\s'’-]/g, '');
+      if (!ref || !amount || !/^\d+$/.test(account_no)) continue;
+      const status = String(at('status')).trim();
+      lines.push({ ref, amount, account_no, date: toDate(at('date')) || '', status, state: payState(status), name: String(at('name')).trim(), reason: String(at('reason')).trim() });
+    }
+  }
+  if (!found) throw new UserError('This doesn’t look like a Security Bank result. It needs the headings Local Ref. No., Amount, Destination Account No., Date Created and Status.');
+  return lines.sort((a, b) => (a.date > b.date) - (a.date < b.date));
+}
+function payableGroups(apvs, reason) {
+  const depts = new Map();
+  for (const a of apvs) depts.set(a.department, [...(depts.get(a.department) ?? []), a]);
+  const named = (d) => reason.toLowerCase().includes(d.toLowerCase()), list = [...depts].sort(([a], [b]) => named(b) - named(a)).map(([, l]) => l);
+  return [...list, ...list.flat().map((a) => [a]), ...(list.length > 1 ? [apvs] : [])];
+}
+const localDay = (d) => new Date(d - d.getTimezoneOffset() * 60e3).toISOString().slice(0, 10);
+function reviewResults(s, sheets) {
+  const lines = readResults(sheets), batches = s.batches.filter((b) => b.status === 'approved').map((b) => ({ ...details(s, b), approved: localDay(new Date(s.events.findLast((e) => e.batch_id === b.id && e.action === 'approved').at)) }));
+  if (!batches.length) throw new UserError('No batch has been approved yet. The bank result is matched to approved batches.');
+  const known = new Map((s.results ?? []).map((r) => { const b = batches.find((x) => x.id === r.batch_id); return [r.ref, { ...r, batch: b.code, doctor: b.payments.find((p) => p.doctor_id === r.doctor_id).doctor }]; }));
+  const out = { items: [], same: 0, earlier: 0, other: 0 };
+  for (const l of lines) {
+    const old = known.get(l.ref);
+    if (old) {
+      if (old.status === l.status) { out.same++; continue; }
+      for (const b of batches) for (const a of b.apvs) if (a.pay_ref === l.ref) a.pay_state = l.state;
+      out.items.push({ ...l, type: 'update', doctor: old.doctor, batch: old.batch, batch_id: old.batch_id, doctor_id: old.doctor_id, covers: `Was: ${old.status}`, apvs: [] });
+      old.status = l.status; continue;
+    }
+    let to = batches.flatMap((b) => b.payments.filter((p) => bare(p.account_no) === bare(l.account_no)).map((p) => ({ b, p })));
+    if (!to.length) { out.other++; continue; }
+    to = to.filter(({ b }) => l.date && l.date >= b.approved);
+    if (!to.length) { out.earlier++; continue; }
+    if (l.name) {
+      const named = to.filter(({ p }) => samePerson(personKey(p.doctor), personKey(l.name)));
+      if (!named.length) { out.items.push({ ...l, type: 'problem', doctor: to[0].p.doctor, covers: `The bank names ${l.name}, but this account belongs to ${to[0].p.doctor}` }); continue; }
+      to = named;
+    }
+    const find = (states) => {
+      const hits = new Map();
+      for (const { b, p } of to) {
+        const g = payableGroups(b.apvs.filter((a) => a.doctor_id === p.doctor_id && states.includes(a.pay_state)), l.reason).find((x) => x.length && x.reduce((n, a) => n + a.net, 0) === l.amount);
+        if (g && !hits.has(p.doctor_id)) hits.set(p.doctor_id, { b, p, g });
+      }
+      return [...hits.values()];
+    };
+    const hits = find(['', 'failed']);
+    if (hits.length !== 1) {
+      const covers = hits.length ? 'Several doctors share this account and are owed this amount' : find(['paid', 'pending']).length ? (l.state === 'failed' ? 'This amount already has another payment' : 'This amount already has a payment. Possible double payment') : 'The amount doesn’t match what is owed';
+      out.items.push({ ...l, type: 'problem', doctor: [...new Set(to.map(({ p }) => p.doctor))].join(' or '), covers }); continue;
+    }
+    const { b, p, g } = hits[0];
+    for (const a of g) { a.pay_state = l.state; a.pay_ref = l.ref; }
+    const item = { ...l, type: 'match', doctor: p.doctor, batch: b.code, batch_id: b.id, doctor_id: p.doctor_id, covers: [...new Set(g.map((a) => a.department))].join(', '), apvs: g.map((a) => a.id) };
+    known.set(l.ref, { ...item }); out.items.push(item);
+  }
+  return out;
+}
+function importResults(s, sheets, query) {
+  const ready = reviewResults(s, sheets).items.filter((i) => i.type !== 'problem'), counts = new Map();
+  if (!ready.length) throw new UserError('No payments are ready to import.');
+  if (String(ready.length) !== query.get('expected')) throw new UserError('Some payments changed since you reviewed them. Review the file again.');
+  s.results ??= [];
+  for (const { ref, batch_id, doctor_id, amount, account_no, date, status, state, type, apvs } of ready) {
+    if (type === 'update') Object.assign(s.results.find((r) => r.ref === ref), { status, state, date });
+    else {
+      const id = s.next++;
+      s.results.push({ id, ref, batch_id, doctor_id, amount, account_no, date, status, state });
+      for (const a of s.apvs) if (apvs.includes(a.id)) a.result_id = id;
+    }
+    counts.set(batch_id, (counts.get(batch_id) ?? 0) + 1);
+  }
+  for (const [b, n] of counts) log(s, 'bank result imported', b, `${n} ${n === 1 ? 'payment' : 'payments'} (${query.get('filename')})`);
+  return { imported: ready.length, batch: ready[0].batch_id };
+}
+function summaryFile(b) {
+  const states = { paid: 'Paid', pending: 'Pending', failed: 'Failed', '': 'Not paid yet' }, depts = new Map(), lines = new Map();
+  for (const a of b.apvs) {
+    const d = depts.get(a.department) ?? depts.set(a.department, {}).get(a.department), k = `${a.department}|${a.doctor_id}|${a.result_id ?? ''}`;
+    d[a.pay_state] = (d[a.pay_state] ?? 0) + a.net;
+    lines.set(k, { ...a, net: (lines.get(k)?.net ?? 0) + a.net });
+  }
+  const num = (c) => [(c / 100).toFixed(2), 3], head = (h) => h.map((x) => [x, 1]), sum = (o) => Object.values(o).reduce((x, y) => x + y, 0), total = {};
+  const row = (name, o, style) => [[name, style], num(sum(o)), ...Object.keys(states).map((k) => num(o[k] ?? 0)), num(sum(o) - (o.paid ?? 0))];
+  const rows = [[[`PF SUMMARY ${b.code}`, 1]], [], head(['PF', 'AMOUNT', 'PAID', 'PENDING', 'FAILED', 'NOT PAID YET', 'BALANCE'])];
+  for (const [name, o] of [...depts].sort(([x], [y]) => x.localeCompare(y))) { rows.push(row(name, o, 0)); for (const k in o) total[k] = (total[k] ?? 0) + o[k]; }
+  rows.push(row('TOTAL', total, 1), [], head(['PF', 'DOCTOR', 'AMOUNT', 'STATUS', 'LOCAL REF. NO.', 'DATE', 'DESTINATION BANK', 'DESTINATION ACCOUNT NO.', 'BANK STATUS']));
+  for (const l of [...lines.values()].sort((x, y) => x.department.localeCompare(y.department) || x.doctor.localeCompare(y.doctor))) {
+    const p = b.payments.find((x) => x.doctor_id === l.doctor_id);
+    rows.push([[l.department, 0], [l.doctor, 0], num(l.net), ...[states[l.pay_state], l.pay_ref, l.bank_date, p.bank, p.account_no, l.bank_status].map((v) => [v, 0])]);
+  }
+  return writeXlsx('SUMMARY', rows, [24, 34, 16, 16, 20, 16, 34, 24, 34]);
+}
+/** A made-up bank result for the newest approved batch: the first one fails and the last is pending, then a second one settles them. */
+function sampleResult() {
+  const s = load(), b = s.batches.filter((x) => x.status === 'approved').at(-1);
+  if (!b) throw new UserError('Approve a batch first.');
+  const d = details(s, b), groups = new Map(), first = d.bank.unpaid === d.totals.net, line = (v) => v.map((x) => `"${x}"`).join(',');
+  const rows = (s.results ?? []).filter((r) => r.batch_id === b.id && r.state === 'pending').map((r) => [r.ref, '', '0000000000001', r.amount / 100, r.account_no, r.date, 'Posted / Processed', '']);
+  for (const a of d.apvs) if (!a.pay_state || a.pay_state === 'failed') { const k = `${a.doctor_id}|${a.department}`; groups.set(k, { ...a, net: (groups.get(k)?.net ?? 0) + a.net }); }
+  [...groups.values()].forEach((g, i, all) => rows.push([`PN-TEST-${b.id}-${(s.results?.length ?? 0) + i + 1}`, '', '0000000000001', (g.net / 100).toFixed(2), d.payments.find((p) => p.doctor_id === g.doctor_id).account_no, localDay(new Date()),
+    first && all.length > 1 && i === 0 ? 'Posted / Invalid Destination Account Number' : first && all.length > 1 && i === all.length - 1 ? 'Pending for Verification/Approval' : 'Posted / Processed', `PF ${g.department}`]));
+  return new File([[line(['Local Ref. No.', 'Batch No', 'Funding Account No.', 'Amount', 'Destination Account No.', 'Date Created', 'Status', 'Reason']), ...rows.map(line)].join('\n')], 'sample-bank-result.csv');
+}
+
 function details(s, b) {
   const frozen = !OPEN.includes(b.status), pay = new Map();
   if (frozen) for (const p of s.payments) if (p.batch_id === b.id) pay.set(p.doctor_id, p);
@@ -663,7 +902,8 @@ function details(s, b) {
       p.gross += a.gross; p.deductions += a.deductions;
       if (c.tax == null || p.tax == null) p.tax = p.net = null; else { p.tax += c.tax; p.net += c.net; }
     }
-    return { ...a, ...c, doctor: p.doctor, rate_bp: p.rate_bp };
+    const x = (s.results ?? []).find((q) => q.id === a.result_id);
+    return { ...a, ...c, doctor: p.doctor, rate_bp: p.rate_bp, pay_state: x?.state ?? '', pay_ref: x?.ref ?? '', bank_date: x?.date ?? '', bank_status: x?.status ?? '' };
   }).sort((x, y) => x.doctor.localeCompare(y.doctor) || x.apv_date.localeCompare(y.apv_date) || x.apv_no.localeCompare(y.apv_no));
   const payments = [...pay.values()].sort((x, y) => x.doctor.localeCompare(y.doctor)), problems = [], totals = { gross: 0, tax: 0, deductions: 0, net: 0 };
   for (const p of payments) {
@@ -675,7 +915,10 @@ function details(s, b) {
     if (p.net != null && p.net <= 0) say('Nothing left to pay after deductions');
   }
   const events = s.events.filter((e) => e.batch_id === b.id).reverse().map((e) => ({ ...e, user: PEOPLE.find((p) => p.id === e.user_id).name }));
-  return { ...b, apvs, payments, problems, totals, events, can_approve: b.status === 'generated' && me.role !== 'preparer' && !contributed(s, b) };
+  const bank = { paid: 0, pending: 0, failed: 0, unpaid: 0 };
+  if (b.status === 'approved') for (const a of apvs) bank[a.pay_state || 'unpaid'] += a.net;
+  const doubles = (s.results ?? []).filter((q) => q.batch_id === b.id && q.state === 'paid' && !apvs.some((a) => a.result_id === q.id)).map((q) => ({ ref: q.ref, amount: q.amount, doctor: pay.get(q.doctor_id).doctor }));
+  return { ...b, apvs, payments, problems, totals, bank, doubles, events, can_approve: b.status === 'generated' && me.role !== 'preparer' && !contributed(s, b) };
 }
 function review(s, sheets, columns) {
   const { rows } = sheets[0], sum = sheets.length > 1 ? parseSummary(sheets) : null, m = matchColumns(rows, APV_FIELDS, columns);
@@ -701,20 +944,20 @@ async function call(method, path, body) {
   if (route === '/users') return [];
   const sheets = body instanceof Blob ? await readSheets(body, query.get('filename') ?? '') : null;
   const b = body ? (sheets ? body : JSON.parse(JSON.stringify(body))) : {}, s = load();
-  const prepare = () => { if (me.role === 'approver') throw new UserError('An approver can’t do this. Switch to the preparer.'); };
+  const prepare = () => { if (me.role === 'approver') throw new UserError('The director can’t do this. Switch to the preparer.'); };
   const same = (batch) => { if (b.revision !== batch.revision) throw new UserError('This batch changed while you were viewing it. Check it again.'); };
   const [, kind, id, action] = route.split('/');
   const run = () => {
     if (route === '/batches') return [...s.batches].reverse().map((x) => {
       const d = details(s, x);
-      return { id: x.id, code: x.code, status: x.status, pay_date: x.pay_date, apvs: d.apvs.length, doctors: d.payments.length, departments: [...new Set(d.apvs.map((a) => a.department))], totals: d.totals, problems: d.problems.length };
+      return { id: x.id, code: x.code, status: x.status, pay_date: x.pay_date, apvs: d.apvs.length, doctors: d.payments.length, departments: [...new Set(d.apvs.map((a) => a.department))], totals: d.totals, bank: d.bank, problems: d.problems.length };
     });
     if (route === '/departments') return s.departments;
     if (route === '/settings') return { layout: s.layout ?? DEFAULT_LAYOUT, fields: BANK_FIELDS };
     if (kind === 'batches' && method === 'GET') return details(s, findBatch(s, id));
     if (method === 'GET' && route === '/doctors') return [...s.doctors].sort((x, y) => x.name.localeCompare(y.name));
     if (kind === 'batches' && (action === 'approve' || action === 'return')) {
-      if (me.role === 'preparer') throw new UserError('A preparer can’t do this. Switch to the approver.');
+      if (me.role === 'preparer') throw new UserError('A preparer can’t do this. Switch to the director.');
       const x = findBatch(s, id, ['generated']); same(x);
       if (action === 'return') { x.return_reason = text(b.reason, 'A reason', 500, true); x.status = 'returned'; log(s, 'returned', x.id, x.return_reason); }
       else {
@@ -746,7 +989,14 @@ async function call(method, path, body) {
       const names = b.names.filter((n) => { const d = doctorInput({ name: n }); if (s.doctors.some((x) => x.name_key === d.name_key)) return false; saveDoctor(s, { name: n }); return true; });
       return { added: names.length };
     }
-    if (route === '/doctors/import') return importDoctors(s, sheets[0].rows);
+    if (route === '/bank/preview') return reviewResults(s, sheets);
+    if (route === '/bank/import') return importResults(s, sheets, query);
+    if (route === '/doctors/tracker') return reviewTracker(sheets, s.doctors);
+    if (route === '/doctors/accounts') return saveAccounts(s, b.items);
+    if (route === '/doctors/import') {
+      if (readTracker(sheets)) throw new UserError('This is a payment tracker. Review its accounts before saving them.');
+      return importDoctors(s, sheets[0].rows);
+    }
     if (kind === 'doctors') { saveDoctor(s, b, id ? +id : undefined); return {}; }
     if (kind === 'apvs') {
       const a = s.apvs.find((x) => x.id === +id);
@@ -766,15 +1016,14 @@ async function call(method, path, body) {
       log(s, 'deleted', x.id, x.code); return {};
     }
     if (action === 'generate') {
-      const x = findBatch(s, id, OPEN), date = toDate(b.pay_date); same(x);
-      if (!date) throw new UserError('Choose a payment date.');
+      const x = findBatch(s, id, OPEN), date = localDay(new Date()); same(x);
       const d = details(s, x);
       if (!d.payments.length) throw new UserError('Import at least one APV first.');
-      if (d.problems.length) throw new UserError(`${d.problems[0].doctor}: ${d.problems[0].problem.toLowerCase()}. Fix every problem before generating.`);
-      if (!(s.layout ?? DEFAULT_LAYOUT).columns.some((c) => c.field === 'bank') && d.payments.some((p) => !/security bank/i.test(p.bank))) throw new UserError('Some doctors are paid through other banks, but the bank file has no Destination bank column. An administrator can add it in Settings.');
+      if (d.problems.length) throw new UserError(`${d.problems[0].doctor}: ${d.problems[0].problem.toLowerCase()}. Fix every problem before sending for approval.`);
+      if (!(s.layout ?? DEFAULT_LAYOUT).columns.some((c) => c.field === 'bank') && d.payments.some((p) => !/security bank/i.test(p.bank))) throw new UserError('Some doctors are paid through other banks, but the payment list has no Destination bank column. An administrator can add it in Settings.');
       s.payments = [...s.payments.filter((p) => p.batch_id !== x.id), ...d.payments.map((p) => ({ ...p, batch_id: x.id }))];
       Object.assign(x, { status: 'generated', pay_date: date, return_reason: '', layout: s.layout ?? DEFAULT_LAYOUT }); x.revision++;
-      log(s, 'generated', x.id, `Net ${(d.totals.net / 100).toFixed(2)}`); return {};
+      log(s, 'sent for approval', x.id, `Net ${(d.totals.net / 100).toFixed(2)}`); return {};
     }
     if (action === 'reopen') { const x = findBatch(s, id, ['generated']); x.status = 'draft'; x.revision++; log(s, 'reopened', x.id); return {}; }
     if (route === '/settings/layout') {
@@ -793,9 +1042,9 @@ async function call(method, path, body) {
   return out;
 }
 
-async function download(id) {
+async function download(id, kind) {
   const s = load(), b = findBatch(s, id, ['generated', 'approved']), ok = b.status === 'approved';
-  const data = bankFile(b, details(s, b).payments, b.layout), filename = `${ok ? '' : 'NOT-APPROVED_'}SB_${b.code}.xlsx`;
+  const sum = kind === 'summary', data = sum ? summaryFile(details(s, b)) : bankFile(b, details(s, b).payments, b.layout), filename = sum ? `PF_SUMMARY_${b.code}.xlsx` : `${ok ? '' : 'NOT-APPROVED_'}SB_${b.code}.xlsx`;
   if (window.claude?.use) { // opened from its claude.ai link, where pages can't start a download themselves
     const d = await window.claude.use('downloads');
     if (!d) throw new Error('This view can’t save files. Download the test page and open it on your computer instead.');
@@ -804,6 +1053,7 @@ async function download(id) {
     const a = Object.assign(document.createElement('a'), { href: URL.createObjectURL(data), download: filename });
     a.click(); setTimeout(() => URL.revokeObjectURL(a.href), 10000);
   }
+  if (sum) return;
   log(s, 'downloaded', b.id, ok ? 'Approved file' : 'Unapproved copy'); save(s);
 }
 
@@ -811,7 +1061,9 @@ window.qaLocal = {
   call, download, people: PEOPLE,
   be: (id) => { me = PEOPLE.find((p) => p.id === +id); },
   reset: () => { memory = null; try { localStorage.removeItem(KEY); } catch { /* nothing saved */ } },
-  samples: [['Monthly summary', 'pf-summary.xlsx'], ['Cash PF', 'apv-cash-pf.csv'], ['Radiology', 'apv-radiology.csv'], ['Surgery', 'apv-surgery.csv']].map(([dept, name]) => ({ dept, file: () => new File([name.endsWith('.xlsx') ? Uint8Array.from(atob(SAMPLES[name]), (c) => c.charCodeAt(0)) : SAMPLES[name]], name) })),
+  result: sampleResult,
+  tracker: () => sampleFile('payment-tracker.xlsx'),
+  samples: [['Monthly summary', 'pf-summary.xlsx'], ['Cash PF', 'apv-cash-pf.csv'], ['Radiology', 'apv-radiology.csv'], ['Surgery', 'apv-surgery.csv']].map(([dept, name]) => ({ dept, file: () => sampleFile(name) })),
 };
 }
 </script>
@@ -829,14 +1081,15 @@ const money = (c) => (c == null ? '–' : pesoFmt.format(c / 100));
 const pct = (bp) => (bp == null ? '–' : `${bp / 100}%`);
 const day = (s) => (s ? new Date(`${s}T00:00:00`).toLocaleDateString('en-PH', { month: 'short', day: 'numeric', year: 'numeric' }) : '–');
 const when = (s) => new Date(s).toLocaleString('en-PH', { month: 'short', day: 'numeric', hour: 'numeric', minute: '2-digit' });
-const plural = (n, w) => `${n} ${w}${n === 1 ? '' : 's'}`;
+const plural = (n, w, many = `${w}s`) => `${n} ${n === 1 ? w : many}`;
 const today = () => { const d = new Date(); return new Date(d - d.getTimezoneOffset() * 60e3).toISOString().slice(0, 10); };
 
 const icons = {
   start: '<path d="M4 11 12 4l8 7v8a1 1 0 0 1-1 1h-4v-6H9v6H5a1 1 0 0 1-1-1z"/>',
   import: '<path d="M12 4v11m-4-4 4 4 4-4M4 16v3a1 1 0 0 0 1 1h14a1 1 0 0 0 1-1v-3"/>',
   compute: '<rect x="5" y="3" width="14" height="18" rx="2"/><path d="M8.5 7h7M8.5 12h.01M12 12h.01M15.5 12h.01M8.5 16.5h.01M12 16.5h.01M15.5 16.5h.01"/>',
-  excel: '<rect x="3" y="4" width="18" height="16" rx="2"/><path d="M3 10h18M3 15h18M10 4v16"/>',
+  summary: '<path d="M4 20V4M4 20h16M8.5 16v-4M13 16V8M17.5 16v-6"/>',
+  bank: '<rect x="3" y="4" width="18" height="16" rx="2"/><path d="M3 10h18M3 15h18M10 4v16"/>',
   approval: '<circle cx="12" cy="12" r="9"/><path d="m8 12.5 3 3 5.5-6.5"/>',
   doctors: '<circle cx="12" cy="8" r="4"/><path d="M4 20c.8-4 4-6 8-6s7.200 2 8 6"/>',
   options: '<path d="M4 7h9m5 0h2M4 17h2m5 0h9"/><circle cx="15.500" cy="7" r="2.500"/><circle cx="8.500" cy="17" r="2.500"/>',
@@ -913,10 +1166,11 @@ async function boot() {
 const FLOW = [
   ['import', 'Import APV', 'Add each department’s APV file'],
   ['compute', 'Auto Compute', 'Tax and net PF for each doctor'],
-  ['excel', 'Generate SB Excel', 'Create the Security Bank file'],
-  ['approval', 'Approval', 'Approve the batch or return it'],
+  ['approval', 'Director Approval', 'The director approves or returns the PF'],
+  ['bank', 'Security Bank', 'Pay by hand, then import the bank’s result'],
+  ['summary', 'Summary', 'What was paid, by department'],
 ];
-const ROLES = { admin: 'Administrator', preparer: 'Preparer', approver: 'Approver' };
+const ROLES = { admin: 'Administrator', preparer: 'Preparer', approver: 'Director' };
 function shell() {
   const link = ([k, l]) => html`<a class="nav" href="#${k}" data-nav="${k}">${icon(k)}${l}<span class="n"></span></a>`;
   $('#root').innerHTML = html`<div class="shell"><nav class="side" id="side" aria-label="Main">
@@ -934,7 +1188,7 @@ function shell() {
     const a = e.target.closest('a[download]');
     if (!a) return;
     e.preventDefault();
-    local.download(+a.getAttribute('href').split('/')[2]).catch((x) => toast(x.message));
+    local.download(+a.getAttribute('href').split('/')[2], a.getAttribute('href').split('/')[3]).catch((x) => toast(x.message));
   });
 }
 const narrow = matchMedia('(max-width: 860px)');
@@ -989,10 +1243,10 @@ function problemsNote(b) {
   for (const p of b.problems) by.set(p.doctor_id, { ...p, list: [...(by.get(p.doctor_id)?.list ?? []), p.problem.toLowerCase()] });
   const items = [...by.values()];
   const list = html`<ul>${items.map((p) => html`<li>${p.doctor}: ${p.list.join(', ')} ${canPrepare() && p.list.some((x) => x.startsWith('no ')) && html`<button class="plain" data-fix="${p.doctor_id}" aria-label="Edit ${p.doctor}">Edit Doctor</button>`}</li>`)}</ul>`;
-  return html`<div class="note red" role="group" aria-label="Problems"><b>${plural(items.length, 'doctor')} to fix before generating the file</b>
+  return html`<div class="note red" role="group" aria-label="Problems"><b>${plural(items.length, 'doctor')} to fix before sending for approval</b>
     ${items.length > 5 ? html`<span>Fill them all in at once by importing your doctors list on the <a href="#doctors">Doctors</a> page, or edit them here.</span><details><summary>Show doctors</summary>${list}</details>` : list}</div>`;
 }
-const returnedNote = (b) => b.status === 'returned' && html`<div class="note red"><b>Returned by the approver</b><span>${b.return_reason}</span></div>`;
+const returnedNote = (b) => b.status === 'returned' && html`<div class="note red"><b>Returned by the director</b><span>${b.return_reason}</span></div>`;
 function bindFixes() {
   $$('[data-fix]').forEach((x) => act(x, async () => doctorSheet((await api('GET', '/doctors')).find((d) => d.id === +x.dataset.fix))));
 }
@@ -1001,16 +1255,16 @@ function bindFixes() {
 const pages = {
   async start() {
     const list = await api('GET', '/batches');
-    const next = (b) => ({ draft: ['compute', 'Compute'], returned: ['compute', 'Correct'], generated: ['approval', canApprove() ? 'Review' : 'View'], approved: ['excel', 'View File'] })[b.status];
+    const next = (b) => ({ draft: ['compute', 'Compute'], returned: ['compute', 'Correct'], generated: ['approval', canApprove() ? 'Review' : 'View'], approved: b.bank.paid === b.totals.net ? ['summary', 'Summary'] : ['bank', 'Pay'] })[b.status];
     return () => page('Start', html`
       <ol class="flow">${FLOW.map(([k, l, d]) => html`<li><a href="#${k}">${icon(k)}<b>${l}</b><span>${d}</span></a></li>`)}</ol>
       ${list.length ? html`<section class="panel"><header><h2>Batches</h2></header><div class="scroll"><table><thead><tr><th>Batch<th>Status<th>Departments<th class="num">APVs<th class="num">Net to pay<th><span class="dim">Next</span></tr></thead>
-        <tbody>${list.map((b) => html`<tr><td class="nowrap"><b>${b.code}</b><td>${badge(b.status)}<td>${b.departments.join(', ') || '–'}<td class="num">${b.apvs}<td class="num">${money(b.totals.net)}<td><a class="btn" href="#${next(b)[0]}-${b.id}" aria-label="${next(b)[1]} ${b.code}">${next(b)[1]}</a></tr>`)}</tbody></table></div></section>`
+        <tbody>${list.map((b) => html`<tr><td class="nowrap"><b>${b.code}</b><td>${b.status === 'approved' && b.bank.paid === b.totals.net ? html`<span class="badge green">Paid</span>` : badge(b.status)}<td>${b.departments.length > 4 ? `${b.departments.length} departments` : b.departments.join(', ') || '–'}<td class="num">${b.apvs}<td class="num">${money(b.totals.net)}<td><a class="btn" href="#${next(b)[0]}-${b.id}" aria-label="${next(b)[1]} ${b.code}">${next(b)[1]}</a></tr>`)}</tbody></table></div></section>`
       : empty('No batches yet', 'Add your doctors with their tax rates and bank accounts, then import an APV file to start a batch.', canPrepare() && html`<a class="btn" href="#doctors">Add Doctors</a>`)}`, importBtn());
   },
 
   async import(id) {
-    if (!canPrepare()) return () => page('Import APV', empty('Only preparers can import', 'Your account reviews batches. Open Approval to see what’s waiting.', html`<a class="btn" href="#approval">Open Approval</a>`));
+    if (!canPrepare()) return () => page('Import APV', empty('Only preparers can import', 'Your account approves batches. Open Director Approval to see what’s waiting.', html`<a class="btn" href="#approval">Open Director Approval</a>`));
     const [list, depts] = await Promise.all([api('GET', '/batches'), api('GET', '/departments')]);
     const open = list.filter((b) => ['draft', 'returned'].includes(b.status));
     return () => {
@@ -1076,8 +1330,10 @@ const pages = {
       page('Auto Compute', html`<div class="row between"><div class="row"><h2>${b.code}</h2>${badge(b.status)}</div>${edit && html`<div class="row"><button class="plain danger" id="del">Delete Batch</button><a class="btn" href="#import-${b.id}">Add Another Department</a></div>`}</div>
         ${returnedNote(b)}${problemsNote(b)}${summary(b.totals)}
         <section class="panel"><header><h2>Doctors and patients</h2><span class="dim">Net = PF amount − tax − deductions</span></header>${b.apvs.length ? apvTable(b, edit) : html`<p class="pad dim">This batch has no APVs left.</p>`}</section>${history(b.events)}`,
-      html`${picker}${b.apvs.length > 0 && html`<a class="btn primary" href="#excel-${b.id}">Continue to SB Excel</a>`}`);
+      html`${picker}${edit && b.apvs.length > 0 && html`<button class="primary" id="send" ${b.problems.length > 0 && 'disabled'}>Send for Approval</button>`}${b.status === 'generated' && html`${canPrepare() && html`<button id="reopen">Edit Again</button>`}<a class="btn primary" href="#approval-${b.id}">Go to Approval</a>`}`);
       bindFixes();
+      if ($('#send')) $('#send').onclick = () => sheet({ title: `Send ${b.code} for approval?`, body: html`<p>₱${money(b.totals.net)} to ${plural(b.payments.length, 'doctor')}. Amounts and bank details are locked while the director reviews them.</p>`, action: 'Send', submit: async () => { await api('POST', `/batches/${b.id}/generate`, { revision: b.revision }); toast('Sent to the director'); location.hash = `#approval-${b.id}`; } });
+      act($('#reopen'), async () => { await api('POST', `/batches/${b.id}/reopen`, {}); await route(true); });
       $$('[data-ded]').forEach((i) => { i.onchange = async () => {
         try { await api('PATCH', `/apvs/${i.dataset.ded}`, { deductions: i.value }); await route(true); } catch (e) { i.value = i.defaultValue; toast(e.message); }
       }; });
@@ -1087,44 +1343,62 @@ const pages = {
     };
   },
 
-  async excel(id) {
-    const { batch: b, picker } = await pickBatch('excel', id, ['returned', 'draft', 'generated']);
-    if (!b) return () => page('Generate SB Excel', empty('No batch yet', 'Import an APV file first. The Security Bank file is created from the computed batch.', importBtn()));
-    const open = ['draft', 'returned'].includes(b.status);
-    return () => {
-      page('Generate SB Excel', html`<div class="row"><h2>${b.code}</h2>${badge(b.status)}</div>${returnedNote(b)}${problemsNote(b)}
-        ${open ? canPrepare() && html`<section class="panel pad"><form id="gen" class="row"><label class="f">Payment date<input type="date" name="pay_date" value="${b.pay_date || today()}" required></label></form>
-          <p class="dim">Generating locks the amounts and bank details, then sends the batch for approval.</p><div><button class="primary" id="make" ${(b.problems.length > 0 || !b.payments.length) && 'disabled'}>Generate SB Excel</button></div></section>`
-        : html`<section class="panel pad"><div class="row between"><div><h2>${b.status === 'approved' ? '' : 'NOT-APPROVED_'}SB_${b.code}.xlsx</h2><p class="dim">Payment date ${day(b.pay_date)} · ${b.status === 'approved' ? 'Approved and ready for the bank' : 'Marked “not approved” until an approver signs off'}</p></div>
-          <div class="row">${b.status === 'generated' && canPrepare() && html`<button id="reopen">Edit Again</button>`}<a class="btn ${b.status === 'approved' ? 'primary' : ''}" href="api.php/batches/${b.id}/file" download>${b.status === 'approved' ? 'Download File' : 'Download Copy'}</a></div></div></section>`}
-        ${summary(b.totals)}${paymentTable(b)}`, html`${picker}${b.status === 'generated' && html`<a class="btn primary" href="#approval-${b.id}">Go to Approval</a>`}`);
-      bindFixes();
-      act($('#make'), async () => {
-        if (!$('#gen').reportValidity()) return;
-        await api('POST', `/batches/${b.id}/generate`, { revision: b.revision, pay_date: $('#gen').pay_date.value });
-        toast('File generated and sent for approval');
-        if (location.hash === `#excel-${b.id}`) await route(); else location.hash = `#excel-${b.id}`;
-      });
-      act($('#reopen'), async () => { await api('POST', `/batches/${b.id}/reopen`, {}); location.hash = `#compute-${b.id}`; });
-    };
-  },
-
   async approval(id) {
     const { batch: b, picker } = await pickBatch('approval', id, ['generated']);
-    if (!b) return () => page('Approval', empty('Nothing to approve', 'Batches appear here once their Security Bank file has been generated.'));
+    if (!b) return () => page('Director Approval', empty('Nothing to approve', 'Batches appear here once they are sent for approval from Auto Compute.'));
     return () => {
       const wait = b.status === 'generated';
-      page('Approval', html`<div class="row"><h2>${b.code}</h2>${badge(b.status)}<span class="dim">${b.pay_date && `Payment date ${day(b.pay_date)}`}</span></div>
-        ${b.status === 'approved' && html`<div class="note green"><b>Approved</b><span>The Security Bank file is ready to download.</span></div>`}${returnedNote(b)}
-        ${b.status === 'draft' && html`<div class="note">This batch isn’t ready for approval. Its Security Bank file hasn’t been generated yet.</div>`}
-        ${wait && !b.can_approve && html`<div class="note">${canApprove() ? 'You helped prepare this batch, so someone else needs to approve it.' : 'Waiting for an approver. Your account prepares batches and can’t approve them.'}</div>`}
+      page('Director Approval', html`<div class="row"><h2>${b.code}</h2>${badge(b.status)}</div>
+        ${b.status === 'approved' && html`<div class="note green"><b>Approved</b><span>Pay the doctors in Security Bank, then import the bank’s result.</span></div>`}${returnedNote(b)}
+        ${b.status === 'draft' && html`<div class="note">This batch isn’t ready for approval. Send it from Auto Compute first.</div>`}
+        ${wait && !b.can_approve && html`<div class="note">${canApprove() ? 'You helped prepare this batch, so someone else needs to approve it.' : 'Waiting for the director. Your account prepares batches and can’t approve them.'}</div>`}
         ${summary(b.totals)}${paymentTable(b)}
         <section class="panel"><header><h2>Doctors and patients</h2><span class="dim">${plural(b.apvs.length, 'APV')}</span></header>${apvTable(b, false)}</section>${history(b.events)}`,
-      html`${picker}${wait && canApprove() && html`<button id="ret">Return</button>`}${b.can_approve && html`<button class="primary" id="ok">Approve</button>`}${b.status === 'approved' && html`<a class="btn primary" href="api.php/batches/${b.id}/file" download>Download File</a>`}`);
+      html`${picker}${wait && canApprove() && html`<button id="ret">Return</button>`}${b.can_approve && html`<button class="primary" id="ok">Approve</button>`}${b.status === 'approved' && html`<a class="btn primary" href="#bank-${b.id}">Go to Security Bank</a>`}`);
       const ok = $('#ok'), ret = $('#ret');
       if (ok) ok.onclick = () => sheet({ title: `Approve ${b.code}?`, body: html`<p>₱${money(b.totals.net)} to ${plural(b.payments.length, 'doctor')}. The batch can’t be changed after approval.</p>`, action: 'Approve', submit: async () => { await api('POST', `/batches/${b.id}/approve`, { revision: b.revision }); toast('Batch approved'); stay(); } });
       if (ret) ret.onclick = () => sheet({ title: `Return ${b.code}?`, body: html`<label class="f">What needs to change?<textarea name="reason" rows="3" maxlength="500" required></textarea></label>`, action: 'Return', submit: async (v) => { await api('POST', `/batches/${b.id}/return`, { ...v, revision: b.revision }); toast('Batch returned to the preparer'); stay(); } });
       const stay = () => { if (location.hash === `#approval-${b.id}`) route(); else location.hash = `#approval-${b.id}`; };
+    };
+  },
+
+  async bank(id) {
+    const { batch: b, picker } = await pickBatch('bank', id, ['approved']);
+    if (!b || b.status !== 'approved') return () => page('Security Bank', empty('Nothing to pay yet', 'Batches appear here after the director approves them.', html`<a class="btn" href="#approval">Open Director Approval</a>`), picker);
+    return () => {
+      const rows = payLines(b), left = b.totals.net - b.bank.paid;
+      page('Security Bank', html`<div class="row"><h2>${b.code}</h2>${left ? badge(b.status) : html`<span class="badge green">Paid</span>`}</div>
+        ${left > 0 && html`<div class="note"><b>Pay these by hand in Security Bank, then import its result</b><span>Send one payment per line, or one total per doctor. The result is matched by account number and amount, so pay the exact amounts shown.</span></div>`}${doublesNote(b)}
+        ${bankTotals(b)}
+        ${canPrepare() && html`<section class="panel pad"><div class="row between"><div><h2>Security Bank result</h2><p class="dim">The bank’s transaction list with Local Ref. No., Amount, Destination Account No., Date Created and Status</p></div>
+          <div class="row">${local && html`<button id="sres">Sample Result</button>`}<button class="primary" id="res">Import Result</button><input type="file" id="resf" accept=".xlsx,.csv" hidden></div></div></section>`}
+        <section class="panel"><header><h2>Payments</h2><span class="dim">${plural(rows.length, 'line')}</span></header>${payTable(rows)}</section>`,
+      html`${picker}<a class="btn" href="api.php/batches/${b.id}/file" download>Download List</a><a class="btn" href="#summary-${b.id}">Summary</a>`);
+      if (!canPrepare()) return;
+      const take = async (f) => {
+        if (!f) return;
+        try { resultReview(await api('POST', `/bank/preview?${new URLSearchParams({ filename: f.name })}`, f), f); } catch (x) { toast(x.message); if ($('#resf')) $('#resf').value = ''; }
+      };
+      $('#res').onclick = () => $('#resf').click();
+      $('#resf').onchange = (e) => take(e.target.files[0]);
+      if (local) $('#sres').onclick = () => { try { take(local.result()); } catch (x) { toast(x.message); } };
+    };
+  },
+
+  async summary(id) {
+    const { batch: b, picker } = await pickBatch('summary', id, ['approved']);
+    if (!b || b.status !== 'approved') return () => page('Summary', empty('No summary yet', 'The summary is made from an approved batch and Security Bank’s result.', html`<a class="btn" href="#bank">Open Security Bank</a>`), picker);
+    return () => {
+      const by = new Map();
+      for (const a of b.apvs) { const d = by.get(a.department) ?? by.set(a.department, { all: 0, paid: 0, pending: 0, failed: 0, unpaid: 0 }).get(a.department); d.all += a.net; d[a.pay_state || 'unpaid'] += a.net; }
+      const cells = (d) => html`<td class="num">${money(d.all)}<td class="num">${money(d.paid)}<td class="num">${money(d.pending)}<td class="num">${money(d.failed)}<td class="num">${money(d.unpaid)}<td class="num">${money(d.all - d.paid)}`;
+      const rows = payLines(b), open = rows.filter((r) => r.state !== 'paid');
+      page('Summary', html`<div class="row"><h2>${b.code}</h2>${b.bank.paid === b.totals.net ? html`<span class="badge green">Paid</span>` : html`<span class="badge orange">₱${money(b.totals.net - b.bank.paid)} balance</span>`}</div>${doublesNote(b)}${bankTotals(b)}
+        <section class="panel"><header><h2>By department</h2></header><div class="scroll"><table><thead><tr><th>PF<th class="num">Amount<th class="num">Paid<th class="num">Pending<th class="num">Failed<th class="num">Not paid yet<th class="num">Balance</tr></thead>
+          <tbody>${[...by].sort(([x], [y]) => x.localeCompare(y)).map(([n, d]) => html`<tr><td>${n}${cells(d)}</tr>`)}</tbody><tfoot><tr><td>Total${cells({ all: b.totals.net, ...b.bank })}</tr></tfoot></table></div></section>
+        ${open.length > 0 && html`<section class="panel"><header><h2>Still to settle</h2><span class="dim">${plural(open.length, 'line')}</span></header>${payTable(open)}</section>`}
+        ${open.length < rows.length && html`<section class="panel"><header><h2>Paid</h2><span class="dim">${plural(rows.length - open.length, 'line')}</span></header>${payTable(rows.filter((r) => r.state === 'paid'))}</section>`}${history(b.events)}`,
+      html`${picker}<a class="btn primary" href="api.php/batches/${b.id}/summary" download>Download Summary</a>`);
     };
   },
 
@@ -1133,23 +1407,27 @@ const pages = {
     return () => {
       page('Doctors', list.length ? html`<label class="f">Search<input type="search" id="find" placeholder="Name, TIN or account number"></label><section class="panel"><div class="scroll"><table><thead><tr><th>Doctor<th>TIN<th class="num">Tax rate<th>Account number<th>Bank<th>Account name${canPrepare() && html`<th><span class="dim">Edit</span>`}</tr></thead>
         <tbody>${list.map((d) => html`<tr data-s="${`${d.name} ${d.tin} ${d.account_no}`.toLowerCase()}"><td>${d.name}<td class="nowrap">${d.tin || '–'}<td class="num">${d.rate_bp == null ? html`<span class="badge red">Missing</span>` : pct(d.rate_bp)}<td>${d.account_no || html`<span class="badge red">Missing</span>`}<td>${d.bank || html`<span class="badge red">Missing</span>`}<td>${d.account_name || '–'}${canPrepare() && html`<td><button data-ed="${d.id}" aria-label="Edit ${d.name}">Edit</button>`}</tr>`)}</tbody></table></div><p class="pad dim" id="none" hidden>No doctors match your search.</p></section>`
-        : empty('No doctors yet', 'Import a list with the headings Doctor, TIN, Tax Rate, Account Number, Account Name and Destination Bank, or add doctors one at a time.'),
-      canPrepare() && html`<button id="imp">Import List</button><input type="file" id="impf" accept=".xlsx,.csv" hidden><button class="primary" id="add">Add Doctor</button>`);
+        : empty('No doctors yet', 'Import a list with the headings Doctor, TIN, Tax Rate, Account Number, Account Name and Destination Bank, or add doctors one at a time. The payment tracker works too: it fills in banks and account numbers.'),
+      canPrepare() && html`${local && html`<button id="trk">Sample Tracker</button>`}<button id="imp">Import List</button><input type="file" id="impf" accept=".xlsx,.csv" hidden><button class="primary" id="add">Add Doctor</button>`);
       const find = $('#find');
       if (find) find.oninput = () => { const s = find.value.trim().toLowerCase(); let n = 0; $$('[data-s]').forEach((r) => { r.hidden = !r.dataset.s.includes(s); n += !r.hidden; }); $('#none').hidden = n > 0; };
       $$('[data-ed]').forEach((x) => { x.onclick = () => doctorSheet(list.find((d) => d.id === +x.dataset.ed)); });
       if (!canPrepare()) return;
       $('#add').onclick = () => doctorSheet({});
       $('#imp').onclick = () => $('#impf').click();
-      $('#impf').onchange = async (e) => {
-        const f = e.target.files[0]; if (!f) return;
+      const take = async (f) => {
+        if (!f) return;
         try {
-          const r = await api('POST', `/doctors/import?${new URLSearchParams({ filename: f.name })}`, f);
+          const file = `?${new URLSearchParams({ filename: f.name })}`, t = await api('POST', `/doctors/tracker${file}`, f);
+          if (t.tracker) return trackerReview(t);
+          const r = await api('POST', `/doctors/import${file}`, f);
           await route(true);
           toast(`${plural(r.added, 'doctor')} added${r.updated ? `, ${r.updated} filled in` : ''}${r.existing ? `, ${r.existing} already complete and left unchanged` : ''}`);
           if (r.problems.length) $('.stack').insertAdjacentHTML('afterbegin', html`<div class="note red" role="alert"><b>${plural(r.problems.length, 'row')} not added</b><ul>${r.problems.map((p) => html`<li>${p}</li>`)}</ul></div>`);
-        } catch (x) { toast(x.message); e.target.value = ''; }
+        } catch (x) { toast(x.message); $('#impf').value = ''; }
       };
+      $('#impf').onchange = (e) => take(e.target.files[0]);
+      if (local) $('#trk').onclick = () => take(local.tracker());
     };
   },
 
@@ -1157,8 +1435,8 @@ const pages = {
     if (user.role !== 'admin') return () => page('Settings', empty('Administrators only', 'Ask an administrator to change settings.'));
     const [s, users] = await Promise.all([api('GET', '/settings'), api('GET', '/users')]);
     return () => {
-      page('Settings', html`<section class="panel"><header><h2>Security Bank file</h2><button class="primary" id="save">Save Layout</button></header><div class="pad">
-          <p class="note">Match this to the template Security Bank gave you, then test one file with the bank before paying from it.</p>
+      page('Settings', html`<section class="panel"><header><h2>Payment list</h2><button class="primary" id="save">Save Layout</button></header><div class="pad">
+          <p class="note">The columns of the Excel list you download on the Security Bank page. It is for paying by hand; nothing is sent to the bank.</p>
           <div class="fields"><label class="f">Sheet name<input id="sname" maxlength="31" value="${s.layout.sheet}"></label></div><label class="c"><input type="checkbox" id="heads" ${s.layout.headings && 'checked'}>Include a heading row</label></div>
           <div class="scroll"><table><thead><tr><th>Heading<th>Contains<th><span class="dim">Order</span></tr></thead><tbody id="cols"></tbody></table></div><div class="pad"><div><button id="addcol">Add Column</button></div></div></section>
         <section class="panel" ${local && 'hidden'}><header><h2>People</h2><button id="adduser">Add Person</button></header><div class="scroll"><table><thead><tr><th>Name<th>Username<th>Role<th>Status<th><span class="dim">Manage</span></tr></thead><tbody>${users.map((u) => html`<tr><td>${u.name}<td>${u.username}<td>${ROLES[u.role]}<td>${u.active ? 'Active' : 'Off'}<td><div class="row"><button data-pw="${u.id}" aria-label="Reset password for ${u.name}">Reset Password</button>${u.id !== user.id && html`<button data-on="${u.id}" data-v="${u.active ? '' : '1'}" aria-label="Turn ${u.active ? 'off' : 'on'} ${u.name}">${u.active ? 'Turn Off' : 'Turn On'}</button>`}</div></tr>`)}</tbody></table></div></section>`);
@@ -1175,7 +1453,7 @@ const pages = {
       $('#addcol').onclick = () => { read(); cols.push({ heading: '', field: 'blank' }); draw(); $$('#cols input').at(-1).focus(); };
       act($('#save'), async () => { read(); await api('PUT', '/settings/layout', { sheet: $('#sname').value, headings: $('#heads').checked, columns: cols }); toast('Layout saved. New files will use it.'); });
       const pw = html`<label class="f">Password<input name="password" type="password" autocomplete="new-password" minlength="8" required><small>At least 8 characters or numbers</small></label>`;
-      $('#adduser').onclick = () => sheet({ title: 'Add Person', action: 'Add', body: html`<label class="f">Name<input name="name" required></label><label class="f">Username<input name="username" autocapitalize="none" autocomplete="off" maxlength="40" required></label><label class="f">Role<select name="role"><option value="preparer">Preparer: imports, computes and generates</option><option value="approver">Approver: approves or returns</option><option value="admin">Administrator: everything</option></select></label>${pw}`, submit: async (v) => { await api('POST', '/users', v); route(true); } });
+      $('#adduser').onclick = () => sheet({ title: 'Add Person', action: 'Add', body: html`<label class="f">Name<input name="name" required></label><label class="f">Username<input name="username" autocapitalize="none" autocomplete="off" maxlength="40" required></label><label class="f">Role<select name="role"><option value="preparer">Preparer: imports, computes and pays</option><option value="approver">Director: approves or returns</option><option value="admin">Administrator: everything</option></select></label>${pw}`, submit: async (v) => { await api('POST', '/users', v); route(true); } });
       $$('[data-pw]').forEach((x) => { x.onclick = () => sheet({ title: 'Reset Password', action: 'Reset', body: pw, submit: async (v) => { await api('PATCH', `/users/${x.dataset.pw}`, v); toast('Password reset'); } }); });
       $$('[data-on]').forEach((x) => act(x, async () => { await api('PATCH', `/users/${x.dataset.on}`, { active: !!x.dataset.v }); route(true); }));
     };
@@ -1185,6 +1463,72 @@ const pages = {
 const BANKS = ['SECURITY BANK CORPORATION', 'BANK OF THE PHILIPPINE ISLANDS', 'BDO UNIBANK, INC.', 'METROPOLITAN BANK AND TRUST COMPANY', 'CHINA BANKING CORPORATION', 'LAND BANK OF THE PHILIPPINES',
   'RIZAL COMMERCIAL BANKING CORPORATION', 'UNION BANK OF THE PHILIPPINES', 'PHILIPPINE NATIONAL BANK', 'PHILIPPINE SAVINGS BANK', 'BANK OF COMMERCE', 'EAST WEST BANKING CORPORATION', 'ASIA UNITED BANK CORPORATION',
   'GOTYME BANK CORPORATION', 'MARIBANK PHILIPPINES INC. (A RURAL BANK)', 'GLOBE XCHANGE, INC. (GCASH)'];
+/** One line per doctor and department, as they are paid; split further only when the bank handled its parts differently. */
+function payLines(b) {
+  const lines = new Map();
+  for (const a of b.apvs) {
+    const k = `${a.doctor_id}|${a.department}|${a.pay_ref}`, l = lines.get(k);
+    if (l) l.net += a.net; else lines.set(k, { p: b.payments.find((p) => p.doctor_id === a.doctor_id), department: a.department, net: a.net, state: a.pay_state, ref: a.pay_ref, date: a.bank_date, status: a.bank_status });
+  }
+  return [...lines.values()];
+}
+const PAID = { paid: ['Paid', 'green'], pending: ['Pending', 'orange'], failed: ['Failed', 'red'], '': ['Not paid yet', ''] };
+const payTable = (rows) => html`<div class="scroll"><table><thead><tr><th>Doctor<th>Bank<th>Account number<th>Department<th class="num">Amount<th>Status<th>Bank reference<th>Date</tr></thead><tbody>
+  ${rows.map((r) => html`<tr><td>${r.p.doctor}<td>${r.p.bank}<td class="nowrap">${r.p.account_no}<td>${r.department}<td class="num">${money(r.net)}<td><span class="badge ${PAID[r.state][1]}">${PAID[r.state][0]}</span>${r.state === 'failed' && html`<div class="dim">${r.status}</div>`}<td class="nowrap">${r.ref || '–'}<td class="nowrap">${day(r.date)}</tr>`)}</tbody>
+  <tfoot><tr><td colspan="4">Total<td class="num">${money(rows.reduce((s, r) => s + r.net, 0))}<td colspan="3"></tr></tfoot></table></div>`;
+const bankTotals = (b) => html`<dl class="panel sum">${[['Net to pay', b.totals.net], ['Paid', b.bank.paid], ['Pending', b.bank.pending], ['Failed', b.bank.failed], ['Not paid yet', b.bank.unpaid]].map(([k, v]) => html`<div><dt>${k}</dt><dd>₱${money(v)}</dd></div>`)}</dl>`;
+const doublesNote = (b) => b.doubles.length > 0 && html`<div class="note red"><b>Possible double payment</b><ul>${b.doubles.map((d) => html`<li>${d.doctor}: ₱${money(d.amount)} under ${d.ref}, already paid under another reference</li>`)}</ul></div>`;
+
+/** Security Bank's result, matched to approved batches. Nothing is saved until Import is pressed. */
+function resultReview(r, file) {
+  const ready = r.items.filter((i) => i.type !== 'problem'), bad = r.items.filter((i) => i.type === 'problem');
+  const skipped = [[r.same, 'already imported'], [r.earlier, 'dated before the batch was approved'], [r.other, 'to accounts not in an approved batch']].filter(([n]) => n).map(([n, t]) => `${n} ${t}`);
+  const table = (list) => html`<div class="scroll"><table><thead><tr><th>Bank reference<th>Date<th>Doctor<th class="num">Amount<th>Bank status<th>Result</tr></thead><tbody>
+    ${list.map((i) => html`<tr><td class="nowrap">${i.ref}<td class="nowrap">${day(i.date)}<td>${i.doctor}<td class="num">${money(i.amount)}<td><span class="badge ${PAID[i.state][1]}">${PAID[i.state][0]}</span><div class="dim">${i.status}</div><td>${i.batch && `${i.batch} · `}${i.covers}</tr>`)}</tbody></table></div>`;
+  page('Security Bank', html`${skipped.length > 0 && html`<div class="note"><b>Skipped payments</b><span>${skipped.join('; ')}</span></div>`}
+    ${bad.length > 0 && html`<section class="panel"><header><h2>${bad.length} to check</h2><span class="dim">Not imported</span></header>${table(bad)}</section>`}
+    <section class="panel"><header><h2>${plural(ready.length, 'payment')} matched</h2></header>${ready.length > 0 && table(ready)}</section>`,
+  html`<button id="rcancel">Cancel</button><button class="primary" id="rsave" ${!ready.length && 'disabled'}>Import ${plural(ready.length, 'Payment')}</button>`);
+  $('#rcancel').onclick = () => route(true);
+  act($('#rsave'), async () => {
+    const x = await api('POST', `/bank/import?${new URLSearchParams({ filename: file.name, expected: ready.length })}`, file);
+    toast(`${plural(x.imported, 'payment')} imported`);
+    location.hash = `#summary-${x.batch}`;
+  });
+}
+
+/** Accounts found in the payment tracker. Nothing is saved until Fill In is pressed. */
+function trackerReview(t) {
+  const of = (state) => t.items.filter((i) => i.state === state), account = (o) => `${o.bank} ${o.account_no}`;
+  const picks = new Map(), fresh = t.items.filter((i) => i.new).length;
+  let add = !t.items.some((i) => !i.new && i.state !== 'differs');
+  const draw = () => {
+    const show = (i) => add || !i.new, ready = of('ready').filter(show), check = of('check').filter(show), differs = of('differs');
+    const chosen = () => [...ready.map((i) => ({ name: i.name, ...i.options[0] })), ...check.filter((i) => picks.has(i)).map((i) => ({ name: i.name, ...i.options[picks.get(i)] }))];
+    page('Doctors', html`<div class="note"><b>Payment tracker: review before saving</b><span>Only blank details are filled in. An account number already on the Doctors page is never replaced.</span>
+        ${t.unnamed > 0 && html`<span>${plural(t.unnamed, 'payment')} skipped because the Name column is empty.</span>`}</div>
+      ${fresh > 0 && html`<label class="c"><input type="checkbox" id="fresh" ${add && 'checked'}> Also add ${plural(fresh, 'person', 'people')} not on the Doctors page</label>`}
+      ${check.length > 0 && html`<section class="panel"><header><h2>${check.length} to check</h2><span class="dim">Left blank unless you choose an account</span></header><div class="scroll"><table><thead><tr><th>Doctor<th>Why<th>Account to use</tr></thead><tbody>
+        ${check.map((i) => html`<tr><td>${i.name}${i.new && html` <span class="badge">New</span>`}<td>${i.reasons.map((r) => html`<div>${r}</div>`)}<td><select data-pick="${t.items.indexOf(i)}" aria-label="Account for ${i.name}"><option value="">Leave blank</option>${i.options.map((o, n) => html`<option value="${n}" ${picks.get(i) === n && 'selected'}>${account(o)} (${o.paid} paid${o.last ? `, last ${day(o.last)}` : ''})</option>`)}</select></tr>`)}</tbody></table></div></section>`}
+      ${differs.length > 0 && html`<section class="panel"><header><h2>${differs.length} different from the Doctors page</h2><span class="dim">Not changed</span></header><div class="scroll"><table><thead><tr><th>Doctor<th>On the Doctors page<th>In the tracker</tr></thead><tbody>
+        ${differs.map((i) => html`<tr><td>${i.name}<td>${account(i)}<td>${i.options.map((o) => html`<div>${account(o)}</div>`)}</tr>`)}</tbody></table></div></section>`}
+      <section class="panel"><header><h2>${ready.length} ready to fill in</h2><span class="dim">${t.on_file ? `${t.on_file} already on file` : ''}</span></header>${ready.length > 0 && html`<div class="scroll"><table><thead><tr><th>Doctor<th>Bank<th>Account number<th class="num">Paid<th>Last payment</tr></thead><tbody>
+        ${ready.map((i) => html`<tr><td>${i.name}${i.new && html` <span class="badge">New</span>`}<td>${i.options[0].bank}<td>${i.options[0].account_no}<td class="num">${i.options[0].paid}<td class="nowrap">${day(i.options[0].last)}</tr>`)}</tbody></table></div>`}</section>
+      ${t.missing.length > 0 && html`<details class="panel"><summary>${plural(t.missing.length, 'doctor')} not found in the tracker</summary><div class="pad">${t.missing.join('; ')}</div></details>`}`,
+      html`<button id="tcancel">Cancel</button><button class="primary" id="tsave"></button>`);
+    const count = () => { const n = chosen().length; $('#tsave').textContent = `Fill In ${plural(n, 'Account')}`; $('#tsave').disabled = !n; };
+    count();
+    if (fresh) $('#fresh').onchange = (e) => { add = e.target.checked; draw(); $('#fresh').focus(); };
+    $$('[data-pick]').forEach((x) => { x.onchange = () => { const i = t.items[x.dataset.pick]; if (x.value === '') picks.delete(i); else picks.set(i, +x.value); count(); }; });
+    $('#tcancel').onclick = () => route(true);
+    act($('#tsave'), async () => {
+      const r = await api('POST', '/doctors/accounts', { items: chosen().map(({ name, account_no, bank }) => ({ name, account_no, bank })) });
+      await route(true);
+      toast(`${plural(r.updated, 'doctor')} filled in${r.added ? `, ${r.added} added` : ''}`);
+    });
+  };
+  draw();
+}
 let reloadPreview = () => null;
 function doctorSheet(d) {
   sheet({ title: d.id ? 'Edit Doctor' : 'Add Doctor', action: 'Save', body: html`<label class="f">Name<input name="name" value="${d.name}" maxlength="120" required></label>

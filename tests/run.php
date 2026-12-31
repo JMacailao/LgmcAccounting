@@ -2,7 +2,7 @@
 declare(strict_types=1);
 // Run with: php tests/run.php
 if (PHP_SAPI !== 'cli') exit;
-foreach (['helpers', 'xlsx', 'import', 'bankfile'] as $f) require __DIR__ . "/../app/$f.php";
+foreach (['helpers', 'xlsx', 'import', 'bankfile', 'tracker', 'bankresult'] as $f) require __DIR__ . "/../app/$f.php";
 
 $checks = 0;
 function same(mixed $want, mixed $got, string $what = ''): void
@@ -111,8 +111,8 @@ $d = $prep('GET', "/batches/$id");
 // Lim 900.00; Santos 2,500.00 + 733.33; Reyes 922.53 + 750.00; Cruz 6,000.00
 same(['gross' => 13478383, 'tax' => 1180586, 'deductions' => 250000, 'net' => 12047797], $d['totals']);
 $prep('GET', "/batches/$id/file", null, 409);
-$prep('POST', "/batches/$id/generate", ['pay_date' => '2026-12-31', 'revision' => 0], 409);
-$prep('POST', "/batches/$id/generate", ['pay_date' => '2026-12-31', 'revision' => $d['revision']]);
+$prep('POST', "/batches/$id/generate", ['revision' => 0], 409);
+$prep('POST', "/batches/$id/generate", ['revision' => $d['revision']]);
 $prep('PATCH', "/apvs/{$d['apvs'][0]['id']}", ['deductions' => '1'], 409);
 $prep('POST', "/batches/$id/approve", ['revision' => $d['revision'] + 1], 403);
 
@@ -121,7 +121,7 @@ $appr('POST', "/batches/$id/return", ['revision' => $d['revision']], 400);
 $appr('POST', "/batches/$id/return", ['revision' => $d['revision'], 'reason' => 'Check Cruz']);
 $admin('PATCH', "/apvs/{$d['apvs'][0]['id']}", ['deductions' => '2100']); // so the administrator can no longer approve
 $d = $prep('GET', "/batches/$id");
-$prep('POST', "/batches/$id/generate", ['pay_date' => '2026-12-31', 'revision' => $d['revision']]);
+$prep('POST', "/batches/$id/generate", ['revision' => $d['revision']]);
 // Later bank detail changes must not alter the locked batch.
 $santos = array_values(array_filter($prep('GET', '/doctors'), fn($x) => str_starts_with($x['name'], 'Santos')))[0];
 $prep('PUT', "/doctors/{$santos['id']}", ['rate' => '5', 'account_no' => '999'] + $santos);
@@ -139,6 +139,43 @@ same('0000012345678', $out[4][0]);
 same(12047797 - 10000, array_sum(array_map(fn($r) => to_centavos($r[3]), array_slice($out, 1))));
 same($d['totals']['net'], 12047797 - 10000);
 $prep('DELETE', "/batches/$id", null, 409);
+
+// Security Bank result: matched by account and amount to the approved batch
+same(['paid', 'failed', 'failed', 'failed', 'pending', 'pending'], array_map('pay_state', ['Posted / Processed', 'Posted / Reject', 'Disapproved', 'Posted / Invalid Payee Details', 'Posted / For Processing', 'Pending for Verification/Approval']));
+$d = $prep('GET', "/batches/$id");
+$pay = array_column($d['payments'], null, 'doctor');
+$net = function (string $doctor, string $dept) use ($d): int { return array_sum(array_map(fn($a) => $a['doctor'] === $doctor && $a['department'] === $dept ? $a['net'] : 0, $d['apvs'])); };
+$csv = fn(array $l) => "Local Ref. No.,Batch No,Amount,Destination Account No.,Date Created,Status,Reason\n" . implode("\n", array_map(fn($r) => implode(',', $r), $l));
+$today = date('Y-m-d');
+$santos = $pay['Santos, Maria L.']; $cruz = $pay['Cruz, Elena P.'];
+$sr = $net('Santos, Maria L.', 'Radiology');
+$one = $csv([['PN-1', '', pesos($sr), $santos['account_no'], $today, 'Posted / Invalid Destination Account Number', 'PF RADIOLOGY'], ['PN-2', '', pesos($cruz['net']), ltrim($cruz['account_no'], '0'), $today, 'Pending for Verification/Approval', ''],
+    ['PN-3', '', '1.23', $cruz['account_no'], $today, 'Posted / Processed', ''], ['PN-4', '', pesos($cruz['net']), $cruz['account_no'], '2026-01-01', 'Posted / Processed', ''], ['PN-5', '', '50', '777777777', $today, 'Posted / Processed', ''],
+    ['PN-6', '', pesos($cruz['net']), $cruz['account_no'], $today, 'Posted / Processed', '']]);
+$appr('POST', '/bank/preview?filename=b.csv', $one, 403);
+$prep('POST', '/bank/preview?filename=b.csv', "A,B\n1,2", 400);
+$r = $prep('POST', '/bank/preview?filename=b.csv', $one);
+same(['match', 'match', 'problem', 'problem'], array_column($r['items'], 'type'));
+same([1, 1, 0], [$r['earlier'], $r['other'], $r['same']]);
+same(true, str_contains($r['items'][3]['covers'], 'double payment'));
+$prep('POST', '/bank/import?filename=b.csv&expected=9', $one, 409);
+same(2, $prep('POST', '/bank/import?filename=b.csv&expected=2', $one)['imported']);
+$b = $prep('GET', "/batches/$id")['bank'];
+same([0, $cruz['net'], $sr, $d['totals']['net'] - $cruz['net'] - $sr], [$b['paid'], $b['pending'], $b['failed'], $b['unpaid']]);
+// The pending one clears, the failed one is sent again, and then the first one turns out to have gone through.
+$two = $csv([['PN-2', '', pesos($cruz['net']), $cruz['account_no'], $today, 'Posted / Processed', ''], ['PN-7', '', pesos($sr), $santos['account_no'], $today, 'Posted / Processed', '']]);
+same(['update', 'match'], array_column($prep('POST', '/bank/preview?filename=b.csv', $two)['items'], 'type'));
+$prep('POST', '/bank/import?filename=b.csv&expected=2', $two);
+$prep('POST', '/bank/import?filename=b.csv&expected=2', $two, 400);
+$x = $prep('GET', "/batches/$id");
+same([$cruz['net'] + $sr, 0, 0, []], [$x['bank']['paid'], $x['bank']['pending'], $x['bank']['failed'], $x['doubles']]);
+$prep('POST', '/bank/import?filename=b.csv&expected=1', $csv([['PN-1', '', pesos($sr), $santos['account_no'], $today, 'Posted / Processed', '']]));
+same(['PN-1'], array_column($prep('GET', "/batches/$id")['doubles'], 'ref'));
+[$head, $xlsx] = $prep('GET', "/batches/$id/summary");
+$out = read_rows($xlsx, 'f.xlsx');
+$tot = array_values(array_filter($out, fn($r) => ($r[0] ?? '') === 'TOTAL'))[0];
+same([$d['totals']['net'], $cruz['net'] + $sr, $d['totals']['net'] - $cruz['net'] - $sr], [to_centavos($tot[1]), to_centavos($tot[2]), to_centavos($tot[6])]);
+
 // Monthly summary: every department at once, no second tax deduction
 $sum = $file('pf-summary.xlsx');
 $prep('POST', '/doctors/names', ['names' => ['Dizon, Carla, RN']]);
@@ -157,10 +194,34 @@ $prep('PUT', "/doctors/{$diz['id']}", ['account_no' => '123', 'bank' => 'BDO UNI
 $old = $admin('GET', '/settings')['layout'];
 $admin('PUT', '/settings/layout', ['columns' => array_values(array_filter($old['columns'], fn($c) => $c['field'] !== 'bank'))] + $old);
 $rev = fn() => $prep('GET', "/batches/$id2")['revision'];
-$prep('POST', "/batches/$id2/generate", ['pay_date' => '2026-12-31', 'revision' => $rev()], 400);
+$prep('POST', "/batches/$id2/generate", ['revision' => $rev()], 400);
 $admin('PUT', '/settings/layout', $old);
-$prep('POST', "/batches/$id2/generate", ['pay_date' => '2026-12-31', 'revision' => $rev()]);
+$prep('POST', "/batches/$id2/generate", ['revision' => $rev()]);
 same('BDO UNIBANK, INC.', read_rows($prep('GET', "/batches/$id2/file")[1], 'f.xlsx')[2][2]);
+
+// Payment tracker: only accounts every line agrees on are suggested
+same(true, same_person('CRUZ ANA PEREZ', 'ANA CRUZ P'));
+same([true, true, false, false], [same_person('CRUZ ANA P', 'ANA CRUZ PEREZ'), same_person('CRUZ ANA', 'ANA CRUZ'), same_person('CRUZ ANA MARIA', 'CRUZ ANA LUZ'), same_person('CRUZ', 'CRUZ ANA')]);
+same(person_key('Mercado, Joel P., RMT'), person_key('MERCADO, JOEL P. MD - Attending'));
+$trk = $file('payment-tracker.xlsx');
+$appr('POST', '/doctors/tracker?filename=t.xlsx', $trk, 403);
+same(['tracker' => false], $prep('POST', '/doctors/tracker?filename=d.csv', $file('doctors.csv')));
+$prep('POST', '/doctors/import?filename=t.xlsx', $trk, 400);
+$t = $prep('POST', '/doctors/tracker?filename=t.xlsx', $trk);
+$by = array_column($t['items'], null, 'name');
+same(1, $t['unnamed']);
+same(['ready', 'check', 'check', 'check'], array_map(fn($n) => $by[$n]['state'], ['Mercado, Joel Pascual, RMT', 'Navarro, Ines, MD', 'Ocampo, Luis, MD', 'Perez, Tina, RN']));
+same('differs', $by['Reyes, Antonio']['state']);
+same(false, isset($by['Mercado, Joel P., RMT']));
+$gar = array_values(array_filter($prep('GET', '/doctors'), fn($x) => $x['name'] === 'Garcia, Ramon'))[0];
+$prep('PUT', "/doctors/{$gar['id']}", ['account_no' => '', 'bank' => 'SECURITY BANK CORPORATION', 'rate' => '5'] + $gar);
+$pick = fn($n, $o) => ['name' => $n, 'account_no' => $o['account_no'], 'bank' => $o['bank']];
+$prep('POST', '/doctors/accounts', ['items' => [['name' => 'Garcia, Ramon', 'account_no' => '123456']]], 400);
+same(['added' => 1, 'updated' => 1, 'existing' => 1], $prep('POST', '/doctors/accounts', ['items' => [$pick('Garcia, Ramon', ['account_no' => '003312340004', 'bank' => 'BANK OF THE PHILIPPINE ISLANDS']),
+    $pick('Mercado, Joel Pascual, RMT', $by['Mercado, Joel Pascual, RMT']['options'][0]), $pick('Reyes, Antonio', $by['Reyes, Antonio']['options'][0])]]));
+$now = array_column($prep('GET', '/doctors'), null, 'name');
+same(['003312340004', 'BANK OF THE PHILIPPINE ISLANDS'], [$now['Garcia, Ramon']['account_no'], $now['Garcia, Ramon']['bank']]);
+same('0000012345679', $now['Reyes, Antonio']['account_no']);
 
 // Turning someone off ends their session.
 $people = array_column($admin('GET', '/users'), 'id', 'username');

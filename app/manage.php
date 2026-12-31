@@ -36,6 +36,8 @@ function save_doctor(array $user, array $body, int $id = 0): array
 function fill_blanks(array $user, array $old, array $new): bool
 {
     $changed = [];
+    // A bank on file without an account number means nothing, so the two are filled in together.
+    if ($old['account_no'] === '' && $new['account_no'] !== '' && $new['bank'] !== '') $old['bank'] = '';
     foreach (['tin', 'rate_bp', 'account_no', 'account_name', 'bank'] as $k) {
         // A bank belongs with its account: never pair a new bank with an account already on file under another number.
         if ($k === 'bank' && $new['account_no'] !== $old['account_no']) continue;

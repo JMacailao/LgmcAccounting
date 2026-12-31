@@ -24,15 +24,16 @@ function touch_batch(int $id): void { q('UPDATE batches SET revision=revision+1 
 function contributed(array $batch, array $user): bool
 {
     return (bool) row("SELECT 1 FROM events WHERE user_id=? AND (
-        (batch_id=? AND action IN ('created','imported','edited','generated'))
+        (batch_id=? AND action IN ('created','imported','edited','generated','sent for approval'))
         OR (at>=? AND doctor_id IN (SELECT doctor_id FROM apvs WHERE batch_id=?)))", $user['id'], $batch['id'], $batch['created_at'], $batch['id']);
 }
 
 function batch_details(array $batch, array $user): array
 {
     $id = $batch['id'];
-    $apvs = rows('SELECT a.*, d.name department, dr.name doctor, dr.rate_bp FROM apvs a JOIN departments d ON d.id=a.department_id
-        JOIN doctors dr ON dr.id=a.doctor_id WHERE batch_id=? ORDER BY dr.name COLLATE NOCASE, a.apv_date, a.apv_no', $id);
+    $apvs = rows("SELECT a.*, d.name department, dr.name doctor, dr.rate_bp, COALESCE(r.state,'') pay_state, COALESCE(r.ref,'') pay_ref, COALESCE(r.date,'') bank_date, COALESCE(r.status,'') bank_status
+        FROM apvs a LEFT JOIN bank_results r ON r.id=a.result_id JOIN departments d ON d.id=a.department_id
+        JOIN doctors dr ON dr.id=a.doctor_id WHERE a.batch_id=? ORDER BY dr.name COLLATE NOCASE, a.apv_date, a.apv_no", $id);
     $frozen = !in_array($batch['status'], OPEN, true);
     $pay = [];
     if ($frozen) $pay = array_column(rows('SELECT * FROM payments WHERE batch_id=?', $id), null, 'doctor_id');
@@ -72,10 +73,15 @@ function batch_details(array $batch, array $user): array
         if ($p['bank'] === '') $say('No bank');
         if ($p['net'] !== null && $p['net'] <= 0) $say('Nothing left to pay after deductions');
     }
+    $bank = ['paid' => 0, 'pending' => 0, 'failed' => 0, 'unpaid' => 0];
+    if ($batch['status'] === 'approved') foreach ($apvs as $a) $bank[$a['pay_state'] ?: 'unpaid'] += $a['net'];
     $contributed = contributed($batch, $user);
     return array_merge($batch, [
         'layout' => $batch['layout'] ? json_decode($batch['layout'], true) : bank_layout(),
-        'apvs' => $apvs, 'payments' => $pay, 'problems' => $problems, 'totals' => $totals,
+        'apvs' => $apvs, 'payments' => $pay, 'problems' => $problems, 'totals' => $totals, 'bank' => $bank,
+        // Paid, but its lines have since been paid under another reference.
+        'doubles' => rows("SELECT r.ref, r.amount, p.doctor FROM bank_results r JOIN payments p ON p.batch_id=r.batch_id AND p.doctor_id=r.doctor_id
+            WHERE r.batch_id=? AND r.state='paid' AND NOT EXISTS (SELECT 1 FROM apvs WHERE result_id=r.id)", $id),
         'events' => rows('SELECT e.at,e.action,e.detail,u.name user FROM events e JOIN users u ON u.id=e.user_id WHERE batch_id=? ORDER BY e.id DESC', $id),
         'can_approve' => $batch['status'] === 'generated' && $user['role'] !== 'preparer' && !$contributed, 'contributed' => $contributed,
     ]);
@@ -86,7 +92,7 @@ function list_batches(array $user): array
     return array_map(function ($b) use ($user) {
         $d = batch_details($b, $user);
         return ['id' => $b['id'], 'code' => $b['code'], 'status' => $b['status'], 'pay_date' => $b['pay_date'], 'apvs' => count($d['apvs']), 'doctors' => count($d['payments']),
-            'departments' => array_values(array_unique(array_column($d['apvs'], 'department'))), 'totals' => $d['totals'], 'problems' => count($d['problems'])];
+            'departments' => array_values(array_unique(array_column($d['apvs'], 'department'))), 'totals' => $d['totals'], 'bank' => $d['bank'], 'problems' => count($d['problems'])];
     }, rows('SELECT * FROM batches ORDER BY id DESC LIMIT 200'));
 }
 
@@ -120,20 +126,19 @@ function delete_batch(array $user, int $id): array
 
 function generate_batch(array $user, int $id, array $body): array
 {
-    $date = is_string($body['pay_date'] ?? null) ? to_date($body['pay_date']) : null;
-    if (!$date) throw new UserError('Choose a payment date.');
+    $date = date('Y-m-d');
     transaction(function () use ($user, $id, $body, $date) {
         $b = find_batch($id, OPEN);
         if (($body['revision'] ?? null) !== $b['revision']) throw new UserError('This batch changed while you were viewing it. Check the updated amounts, then try again.', 409);
         $d = batch_details($b, $user);
         if (!$d['payments']) throw new UserError('Import at least one APV first.');
-        if ($d['problems']) throw new UserError("{$d['problems'][0]['doctor']}: " . lcfirst($d['problems'][0]['problem']) . '. Fix every problem before generating.');
-        if (!in_array('bank', array_column(bank_layout()['columns'], 'field'), true) && array_filter($d['payments'], fn($p) => stripos($p['bank'], 'security bank') === false)) throw new UserError('Some doctors are paid through other banks, but the bank file has no Destination bank column. An administrator can add it in Settings.');
+        if ($d['problems']) throw new UserError("{$d['problems'][0]['doctor']}: " . lcfirst($d['problems'][0]['problem']) . '. Fix every problem before sending for approval.');
+        if (!in_array('bank', array_column(bank_layout()['columns'], 'field'), true) && array_filter($d['payments'], fn($p) => stripos($p['bank'], 'security bank') === false)) throw new UserError('Some doctors are paid through other banks, but the payment list has no Destination bank column. An administrator can add it in Settings.');
         q('DELETE FROM payments WHERE batch_id=?', $id);
         foreach ($d['payments'] as $p) q('INSERT INTO payments (batch_id,doctor_id,doctor,tin,account_no,account_name,rate_bp,gross,tax,deductions,net,bank) VALUES (?,?,?,?,?,?,?,?,?,?,?,?)', $id, $p['doctor_id'], $p['doctor'], $p['tin'], $p['account_no'], $p['account_name'], $p['rate_bp'] ?? 0, $p['gross'], $p['tax'], $p['deductions'], $p['net'], $p['bank']);
         q("UPDATE batches SET status='generated', pay_date=?, layout=?, return_reason='' WHERE id=?", $date, json_encode(bank_layout(), JSON_THROW_ON_ERROR), $id);
         touch_batch($id);
-        log_event($user, 'generated', $id, null, 'Net ' . pesos($d['totals']['net']));
+        log_event($user, 'sent for approval', $id, null, 'Net ' . pesos($d['totals']['net']));
     });
     return [];
 }
@@ -168,17 +173,21 @@ function decide_batch(array $user, int $id, string $decision, array $body): arra
     return [];
 }
 
+function send_file(string $file, string $name): never
+{
+    header('Content-Type: application/vnd.openxmlformats-officedocument.spreadsheetml.sheet');
+    header("Content-Disposition: attachment; filename=\"$name\"");
+    header('Content-Length: ' . strlen($file));
+    echo $file;
+    exit;
+}
 function send_bank_file(array $user, int $id): never
 {
     $b = find_batch($id, ['generated', 'approved']);
     $approved = $b['status'] === 'approved';
     $file = build_bank_file($b, rows('SELECT * FROM payments WHERE batch_id=? ORDER BY doctor COLLATE NOCASE', $id), json_decode($b['layout'], true));
     log_event($user, 'downloaded', $id, null, $approved ? 'Approved file' : 'Unapproved copy');
-    header('Content-Type: application/vnd.openxmlformats-officedocument.spreadsheetml.sheet');
-    header('Content-Disposition: attachment; filename="' . ($approved ? '' : 'NOT-APPROVED_') . "SB_{$b['code']}.xlsx\"");
-    header('Content-Length: ' . strlen($file));
-    echo $file;
-    exit;
+    send_file($file, ($approved ? '' : 'NOT-APPROVED_') . "SB_{$b['code']}.xlsx");
 }
 
 // ---- import ----

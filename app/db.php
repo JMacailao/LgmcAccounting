@@ -48,6 +48,14 @@ function db(): PDO
         PRAGMA user_version = 1;
         COMMIT;
     ");
+    if ((int) $db->query('PRAGMA user_version')->fetchColumn() < 2) $db->exec("
+        BEGIN IMMEDIATE;
+        CREATE TABLE bank_results (id INTEGER PRIMARY KEY, ref TEXT NOT NULL UNIQUE, batch_id INTEGER NOT NULL REFERENCES batches(id), doctor_id INTEGER NOT NULL REFERENCES doctors(id),
+          amount INTEGER NOT NULL, account_no TEXT NOT NULL, date TEXT NOT NULL, status TEXT NOT NULL, state TEXT NOT NULL CHECK (state IN ('paid','pending','failed')));
+        ALTER TABLE apvs ADD COLUMN result_id INTEGER REFERENCES bank_results(id);
+        PRAGMA user_version = 2;
+        COMMIT;
+    ");
     return $db;
 }
 

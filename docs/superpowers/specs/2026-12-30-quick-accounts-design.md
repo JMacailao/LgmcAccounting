@@ -4,10 +4,11 @@
 departmental APVs, computing tax by hand, or building the bank file manually.
 
 **Flow (from the owner's flowchart).** Start → Import the APV per dept → Auto compute →
-Generate SB Excel → Approval. The sidebar follows this order.
+Generate SB Excel → Approval. **Changed by the owner on 2026-12-31:** Import APV → Auto compute → Director approval →
+pay by hand in Security Bank → import the bank's result → Summary. The sidebar follows this order.
 
 **Decided by the owner:** the flow and its order, a side navigation bar, Apple's Human Interface
-Guidelines as the look, and "SB Excel" meaning the Security Bank upload file.
+Guidelines as the look. The SB Excel is now only an optional list to pay from.
 
 ## Rules
 - Tax = gross PF × the doctor's own rate, rounded half-up to the centavo. Net = gross − tax − deductions.
@@ -20,6 +21,9 @@ Guidelines as the look, and "SB Excel" meaning the Security Bank upload file.
 - The file is marked NOT APPROVED (name and first row) until the batch is approved.
 - Anyone who imported, edited or generated a batch cannot approve it, administrators included.
 - An approver can return a batch with a reason; it can then be edited and generated again.
+- Bank results match approved batches by account and exact amount, never by name alone. Unclear ones are listed, not guessed.
+- A second payment for the same lines is reported as a possible double payment.
+- Accounts from the payment tracker are suggested only when every line agrees.
 - The app does not send money.
 
 ## Approaches considered

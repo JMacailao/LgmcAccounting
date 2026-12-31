@@ -11,14 +11,15 @@ const money = (c) => (c == null ? '–' : pesoFmt.format(c / 100));
 const pct = (bp) => (bp == null ? '–' : `${bp / 100}%`);
 const day = (s) => (s ? new Date(`${s}T00:00:00`).toLocaleDateString('en-PH', { month: 'short', day: 'numeric', year: 'numeric' }) : '–');
 const when = (s) => new Date(s).toLocaleString('en-PH', { month: 'short', day: 'numeric', hour: 'numeric', minute: '2-digit' });
-const plural = (n, w) => `${n} ${w}${n === 1 ? '' : 's'}`;
+const plural = (n, w, many = `${w}s`) => `${n} ${n === 1 ? w : many}`;
 const today = () => { const d = new Date(); return new Date(d - d.getTimezoneOffset() * 60e3).toISOString().slice(0, 10); };
 
 const icons = {
   start: '<path d="M4 11 12 4l8 7v8a1 1 0 0 1-1 1h-4v-6H9v6H5a1 1 0 0 1-1-1z"/>',
   import: '<path d="M12 4v11m-4-4 4 4 4-4M4 16v3a1 1 0 0 0 1 1h14a1 1 0 0 0 1-1v-3"/>',
   compute: '<rect x="5" y="3" width="14" height="18" rx="2"/><path d="M8.5 7h7M8.5 12h.01M12 12h.01M15.5 12h.01M8.5 16.5h.01M12 16.5h.01M15.5 16.5h.01"/>',
-  excel: '<rect x="3" y="4" width="18" height="16" rx="2"/><path d="M3 10h18M3 15h18M10 4v16"/>',
+  summary: '<path d="M4 20V4M4 20h16M8.5 16v-4M13 16V8M17.5 16v-6"/>',
+  bank: '<rect x="3" y="4" width="18" height="16" rx="2"/><path d="M3 10h18M3 15h18M10 4v16"/>',
   approval: '<circle cx="12" cy="12" r="9"/><path d="m8 12.5 3 3 5.5-6.5"/>',
   doctors: '<circle cx="12" cy="8" r="4"/><path d="M4 20c.8-4 4-6 8-6s7.200 2 8 6"/>',
   options: '<path d="M4 7h9m5 0h2M4 17h2m5 0h9"/><circle cx="15.500" cy="7" r="2.500"/><circle cx="8.500" cy="17" r="2.500"/>',
@@ -95,10 +96,11 @@ async function boot() {
 const FLOW = [
   ['import', 'Import APV', 'Add each department’s APV file'],
   ['compute', 'Auto Compute', 'Tax and net PF for each doctor'],
-  ['excel', 'Generate SB Excel', 'Create the Security Bank file'],
-  ['approval', 'Approval', 'Approve the batch or return it'],
+  ['approval', 'Director Approval', 'The director approves or returns the PF'],
+  ['bank', 'Security Bank', 'Pay by hand, then import the bank’s result'],
+  ['summary', 'Summary', 'What was paid, by department'],
 ];
-const ROLES = { admin: 'Administrator', preparer: 'Preparer', approver: 'Approver' };
+const ROLES = { admin: 'Administrator', preparer: 'Preparer', approver: 'Director' };
 function shell() {
   const link = ([k, l]) => html`<a class="nav" href="#${k}" data-nav="${k}">${icon(k)}${l}<span class="n"></span></a>`;
   $('#root').innerHTML = html`<div class="shell"><nav class="side" id="side" aria-label="Main">
@@ -116,7 +118,7 @@ function shell() {
     const a = e.target.closest('a[download]');
     if (!a) return;
     e.preventDefault();
-    local.download(+a.getAttribute('href').split('/')[2]).catch((x) => toast(x.message));
+    local.download(+a.getAttribute('href').split('/')[2], a.getAttribute('href').split('/')[3]).catch((x) => toast(x.message));
   });
 }
 const narrow = matchMedia('(max-width: 860px)');
@@ -171,10 +173,10 @@ function problemsNote(b) {
   for (const p of b.problems) by.set(p.doctor_id, { ...p, list: [...(by.get(p.doctor_id)?.list ?? []), p.problem.toLowerCase()] });
   const items = [...by.values()];
   const list = html`<ul>${items.map((p) => html`<li>${p.doctor}: ${p.list.join(', ')} ${canPrepare() && p.list.some((x) => x.startsWith('no ')) && html`<button class="plain" data-fix="${p.doctor_id}" aria-label="Edit ${p.doctor}">Edit Doctor</button>`}</li>`)}</ul>`;
-  return html`<div class="note red" role="group" aria-label="Problems"><b>${plural(items.length, 'doctor')} to fix before generating the file</b>
+  return html`<div class="note red" role="group" aria-label="Problems"><b>${plural(items.length, 'doctor')} to fix before sending for approval</b>
     ${items.length > 5 ? html`<span>Fill them all in at once by importing your doctors list on the <a href="#doctors">Doctors</a> page, or edit them here.</span><details><summary>Show doctors</summary>${list}</details>` : list}</div>`;
 }
-const returnedNote = (b) => b.status === 'returned' && html`<div class="note red"><b>Returned by the approver</b><span>${b.return_reason}</span></div>`;
+const returnedNote = (b) => b.status === 'returned' && html`<div class="note red"><b>Returned by the director</b><span>${b.return_reason}</span></div>`;
 function bindFixes() {
   $$('[data-fix]').forEach((x) => act(x, async () => doctorSheet((await api('GET', '/doctors')).find((d) => d.id === +x.dataset.fix))));
 }
@@ -183,16 +185,16 @@ function bindFixes() {
 const pages = {
   async start() {
     const list = await api('GET', '/batches');
-    const next = (b) => ({ draft: ['compute', 'Compute'], returned: ['compute', 'Correct'], generated: ['approval', canApprove() ? 'Review' : 'View'], approved: ['excel', 'View File'] })[b.status];
+    const next = (b) => ({ draft: ['compute', 'Compute'], returned: ['compute', 'Correct'], generated: ['approval', canApprove() ? 'Review' : 'View'], approved: b.bank.paid === b.totals.net ? ['summary', 'Summary'] : ['bank', 'Pay'] })[b.status];
     return () => page('Start', html`
       <ol class="flow">${FLOW.map(([k, l, d]) => html`<li><a href="#${k}">${icon(k)}<b>${l}</b><span>${d}</span></a></li>`)}</ol>
       ${list.length ? html`<section class="panel"><header><h2>Batches</h2></header><div class="scroll"><table><thead><tr><th>Batch<th>Status<th>Departments<th class="num">APVs<th class="num">Net to pay<th><span class="dim">Next</span></tr></thead>
-        <tbody>${list.map((b) => html`<tr><td class="nowrap"><b>${b.code}</b><td>${badge(b.status)}<td>${b.departments.join(', ') || '–'}<td class="num">${b.apvs}<td class="num">${money(b.totals.net)}<td><a class="btn" href="#${next(b)[0]}-${b.id}" aria-label="${next(b)[1]} ${b.code}">${next(b)[1]}</a></tr>`)}</tbody></table></div></section>`
+        <tbody>${list.map((b) => html`<tr><td class="nowrap"><b>${b.code}</b><td>${b.status === 'approved' && b.bank.paid === b.totals.net ? html`<span class="badge green">Paid</span>` : badge(b.status)}<td>${b.departments.length > 4 ? `${b.departments.length} departments` : b.departments.join(', ') || '–'}<td class="num">${b.apvs}<td class="num">${money(b.totals.net)}<td><a class="btn" href="#${next(b)[0]}-${b.id}" aria-label="${next(b)[1]} ${b.code}">${next(b)[1]}</a></tr>`)}</tbody></table></div></section>`
       : empty('No batches yet', 'Add your doctors with their tax rates and bank accounts, then import an APV file to start a batch.', canPrepare() && html`<a class="btn" href="#doctors">Add Doctors</a>`)}`, importBtn());
   },
 
   async import(id) {
-    if (!canPrepare()) return () => page('Import APV', empty('Only preparers can import', 'Your account reviews batches. Open Approval to see what’s waiting.', html`<a class="btn" href="#approval">Open Approval</a>`));
+    if (!canPrepare()) return () => page('Import APV', empty('Only preparers can import', 'Your account approves batches. Open Director Approval to see what’s waiting.', html`<a class="btn" href="#approval">Open Director Approval</a>`));
     const [list, depts] = await Promise.all([api('GET', '/batches'), api('GET', '/departments')]);
     const open = list.filter((b) => ['draft', 'returned'].includes(b.status));
     return () => {
@@ -258,8 +260,10 @@ const pages = {
       page('Auto Compute', html`<div class="row between"><div class="row"><h2>${b.code}</h2>${badge(b.status)}</div>${edit && html`<div class="row"><button class="plain danger" id="del">Delete Batch</button><a class="btn" href="#import-${b.id}">Add Another Department</a></div>`}</div>
         ${returnedNote(b)}${problemsNote(b)}${summary(b.totals)}
         <section class="panel"><header><h2>Doctors and patients</h2><span class="dim">Net = PF amount − tax − deductions</span></header>${b.apvs.length ? apvTable(b, edit) : html`<p class="pad dim">This batch has no APVs left.</p>`}</section>${history(b.events)}`,
-      html`${picker}${b.apvs.length > 0 && html`<a class="btn primary" href="#excel-${b.id}">Continue to SB Excel</a>`}`);
+      html`${picker}${edit && b.apvs.length > 0 && html`<button class="primary" id="send" ${b.problems.length > 0 && 'disabled'}>Send for Approval</button>`}${b.status === 'generated' && html`${canPrepare() && html`<button id="reopen">Edit Again</button>`}<a class="btn primary" href="#approval-${b.id}">Go to Approval</a>`}`);
       bindFixes();
+      if ($('#send')) $('#send').onclick = () => sheet({ title: `Send ${b.code} for approval?`, body: html`<p>₱${money(b.totals.net)} to ${plural(b.payments.length, 'doctor')}. Amounts and bank details are locked while the director reviews them.</p>`, action: 'Send', submit: async () => { await api('POST', `/batches/${b.id}/generate`, { revision: b.revision }); toast('Sent to the director'); location.hash = `#approval-${b.id}`; } });
+      act($('#reopen'), async () => { await api('POST', `/batches/${b.id}/reopen`, {}); await route(true); });
       $$('[data-ded]').forEach((i) => { i.onchange = async () => {
         try { await api('PATCH', `/apvs/${i.dataset.ded}`, { deductions: i.value }); await route(true); } catch (e) { i.value = i.defaultValue; toast(e.message); }
       }; });
@@ -269,44 +273,62 @@ const pages = {
     };
   },
 
-  async excel(id) {
-    const { batch: b, picker } = await pickBatch('excel', id, ['returned', 'draft', 'generated']);
-    if (!b) return () => page('Generate SB Excel', empty('No batch yet', 'Import an APV file first. The Security Bank file is created from the computed batch.', importBtn()));
-    const open = ['draft', 'returned'].includes(b.status);
-    return () => {
-      page('Generate SB Excel', html`<div class="row"><h2>${b.code}</h2>${badge(b.status)}</div>${returnedNote(b)}${problemsNote(b)}
-        ${open ? canPrepare() && html`<section class="panel pad"><form id="gen" class="row"><label class="f">Payment date<input type="date" name="pay_date" value="${b.pay_date || today()}" required></label></form>
-          <p class="dim">Generating locks the amounts and bank details, then sends the batch for approval.</p><div><button class="primary" id="make" ${(b.problems.length > 0 || !b.payments.length) && 'disabled'}>Generate SB Excel</button></div></section>`
-        : html`<section class="panel pad"><div class="row between"><div><h2>${b.status === 'approved' ? '' : 'NOT-APPROVED_'}SB_${b.code}.xlsx</h2><p class="dim">Payment date ${day(b.pay_date)} · ${b.status === 'approved' ? 'Approved and ready for the bank' : 'Marked “not approved” until an approver signs off'}</p></div>
-          <div class="row">${b.status === 'generated' && canPrepare() && html`<button id="reopen">Edit Again</button>`}<a class="btn ${b.status === 'approved' ? 'primary' : ''}" href="api.php/batches/${b.id}/file" download>${b.status === 'approved' ? 'Download File' : 'Download Copy'}</a></div></div></section>`}
-        ${summary(b.totals)}${paymentTable(b)}`, html`${picker}${b.status === 'generated' && html`<a class="btn primary" href="#approval-${b.id}">Go to Approval</a>`}`);
-      bindFixes();
-      act($('#make'), async () => {
-        if (!$('#gen').reportValidity()) return;
-        await api('POST', `/batches/${b.id}/generate`, { revision: b.revision, pay_date: $('#gen').pay_date.value });
-        toast('File generated and sent for approval');
-        if (location.hash === `#excel-${b.id}`) await route(); else location.hash = `#excel-${b.id}`;
-      });
-      act($('#reopen'), async () => { await api('POST', `/batches/${b.id}/reopen`, {}); location.hash = `#compute-${b.id}`; });
-    };
-  },
-
   async approval(id) {
     const { batch: b, picker } = await pickBatch('approval', id, ['generated']);
-    if (!b) return () => page('Approval', empty('Nothing to approve', 'Batches appear here once their Security Bank file has been generated.'));
+    if (!b) return () => page('Director Approval', empty('Nothing to approve', 'Batches appear here once they are sent for approval from Auto Compute.'));
     return () => {
       const wait = b.status === 'generated';
-      page('Approval', html`<div class="row"><h2>${b.code}</h2>${badge(b.status)}<span class="dim">${b.pay_date && `Payment date ${day(b.pay_date)}`}</span></div>
-        ${b.status === 'approved' && html`<div class="note green"><b>Approved</b><span>The Security Bank file is ready to download.</span></div>`}${returnedNote(b)}
-        ${b.status === 'draft' && html`<div class="note">This batch isn’t ready for approval. Its Security Bank file hasn’t been generated yet.</div>`}
-        ${wait && !b.can_approve && html`<div class="note">${canApprove() ? 'You helped prepare this batch, so someone else needs to approve it.' : 'Waiting for an approver. Your account prepares batches and can’t approve them.'}</div>`}
+      page('Director Approval', html`<div class="row"><h2>${b.code}</h2>${badge(b.status)}</div>
+        ${b.status === 'approved' && html`<div class="note green"><b>Approved</b><span>Pay the doctors in Security Bank, then import the bank’s result.</span></div>`}${returnedNote(b)}
+        ${b.status === 'draft' && html`<div class="note">This batch isn’t ready for approval. Send it from Auto Compute first.</div>`}
+        ${wait && !b.can_approve && html`<div class="note">${canApprove() ? 'You helped prepare this batch, so someone else needs to approve it.' : 'Waiting for the director. Your account prepares batches and can’t approve them.'}</div>`}
         ${summary(b.totals)}${paymentTable(b)}
         <section class="panel"><header><h2>Doctors and patients</h2><span class="dim">${plural(b.apvs.length, 'APV')}</span></header>${apvTable(b, false)}</section>${history(b.events)}`,
-      html`${picker}${wait && canApprove() && html`<button id="ret">Return</button>`}${b.can_approve && html`<button class="primary" id="ok">Approve</button>`}${b.status === 'approved' && html`<a class="btn primary" href="api.php/batches/${b.id}/file" download>Download File</a>`}`);
+      html`${picker}${wait && canApprove() && html`<button id="ret">Return</button>`}${b.can_approve && html`<button class="primary" id="ok">Approve</button>`}${b.status === 'approved' && html`<a class="btn primary" href="#bank-${b.id}">Go to Security Bank</a>`}`);
       const ok = $('#ok'), ret = $('#ret');
       if (ok) ok.onclick = () => sheet({ title: `Approve ${b.code}?`, body: html`<p>₱${money(b.totals.net)} to ${plural(b.payments.length, 'doctor')}. The batch can’t be changed after approval.</p>`, action: 'Approve', submit: async () => { await api('POST', `/batches/${b.id}/approve`, { revision: b.revision }); toast('Batch approved'); stay(); } });
       if (ret) ret.onclick = () => sheet({ title: `Return ${b.code}?`, body: html`<label class="f">What needs to change?<textarea name="reason" rows="3" maxlength="500" required></textarea></label>`, action: 'Return', submit: async (v) => { await api('POST', `/batches/${b.id}/return`, { ...v, revision: b.revision }); toast('Batch returned to the preparer'); stay(); } });
       const stay = () => { if (location.hash === `#approval-${b.id}`) route(); else location.hash = `#approval-${b.id}`; };
+    };
+  },
+
+  async bank(id) {
+    const { batch: b, picker } = await pickBatch('bank', id, ['approved']);
+    if (!b || b.status !== 'approved') return () => page('Security Bank', empty('Nothing to pay yet', 'Batches appear here after the director approves them.', html`<a class="btn" href="#approval">Open Director Approval</a>`), picker);
+    return () => {
+      const rows = payLines(b), left = b.totals.net - b.bank.paid;
+      page('Security Bank', html`<div class="row"><h2>${b.code}</h2>${left ? badge(b.status) : html`<span class="badge green">Paid</span>`}</div>
+        ${left > 0 && html`<div class="note"><b>Pay these by hand in Security Bank, then import its result</b><span>Send one payment per line, or one total per doctor. The result is matched by account number and amount, so pay the exact amounts shown.</span></div>`}${doublesNote(b)}
+        ${bankTotals(b)}
+        ${canPrepare() && html`<section class="panel pad"><div class="row between"><div><h2>Security Bank result</h2><p class="dim">The bank’s transaction list with Local Ref. No., Amount, Destination Account No., Date Created and Status</p></div>
+          <div class="row">${local && html`<button id="sres">Sample Result</button>`}<button class="primary" id="res">Import Result</button><input type="file" id="resf" accept=".xlsx,.csv" hidden></div></div></section>`}
+        <section class="panel"><header><h2>Payments</h2><span class="dim">${plural(rows.length, 'line')}</span></header>${payTable(rows)}</section>`,
+      html`${picker}<a class="btn" href="api.php/batches/${b.id}/file" download>Download List</a><a class="btn" href="#summary-${b.id}">Summary</a>`);
+      if (!canPrepare()) return;
+      const take = async (f) => {
+        if (!f) return;
+        try { resultReview(await api('POST', `/bank/preview?${new URLSearchParams({ filename: f.name })}`, f), f); } catch (x) { toast(x.message); if ($('#resf')) $('#resf').value = ''; }
+      };
+      $('#res').onclick = () => $('#resf').click();
+      $('#resf').onchange = (e) => take(e.target.files[0]);
+      if (local) $('#sres').onclick = () => { try { take(local.result()); } catch (x) { toast(x.message); } };
+    };
+  },
+
+  async summary(id) {
+    const { batch: b, picker } = await pickBatch('summary', id, ['approved']);
+    if (!b || b.status !== 'approved') return () => page('Summary', empty('No summary yet', 'The summary is made from an approved batch and Security Bank’s result.', html`<a class="btn" href="#bank">Open Security Bank</a>`), picker);
+    return () => {
+      const by = new Map();
+      for (const a of b.apvs) { const d = by.get(a.department) ?? by.set(a.department, { all: 0, paid: 0, pending: 0, failed: 0, unpaid: 0 }).get(a.department); d.all += a.net; d[a.pay_state || 'unpaid'] += a.net; }
+      const cells = (d) => html`<td class="num">${money(d.all)}<td class="num">${money(d.paid)}<td class="num">${money(d.pending)}<td class="num">${money(d.failed)}<td class="num">${money(d.unpaid)}<td class="num">${money(d.all - d.paid)}`;
+      const rows = payLines(b), open = rows.filter((r) => r.state !== 'paid');
+      page('Summary', html`<div class="row"><h2>${b.code}</h2>${b.bank.paid === b.totals.net ? html`<span class="badge green">Paid</span>` : html`<span class="badge orange">₱${money(b.totals.net - b.bank.paid)} balance</span>`}</div>${doublesNote(b)}${bankTotals(b)}
+        <section class="panel"><header><h2>By department</h2></header><div class="scroll"><table><thead><tr><th>PF<th class="num">Amount<th class="num">Paid<th class="num">Pending<th class="num">Failed<th class="num">Not paid yet<th class="num">Balance</tr></thead>
+          <tbody>${[...by].sort(([x], [y]) => x.localeCompare(y)).map(([n, d]) => html`<tr><td>${n}${cells(d)}</tr>`)}</tbody><tfoot><tr><td>Total${cells({ all: b.totals.net, ...b.bank })}</tr></tfoot></table></div></section>
+        ${open.length > 0 && html`<section class="panel"><header><h2>Still to settle</h2><span class="dim">${plural(open.length, 'line')}</span></header>${payTable(open)}</section>`}
+        ${open.length < rows.length && html`<section class="panel"><header><h2>Paid</h2><span class="dim">${plural(rows.length - open.length, 'line')}</span></header>${payTable(rows.filter((r) => r.state === 'paid'))}</section>`}${history(b.events)}`,
+      html`${picker}<a class="btn primary" href="api.php/batches/${b.id}/summary" download>Download Summary</a>`);
     };
   },
 
@@ -315,23 +337,27 @@ const pages = {
     return () => {
       page('Doctors', list.length ? html`<label class="f">Search<input type="search" id="find" placeholder="Name, TIN or account number"></label><section class="panel"><div class="scroll"><table><thead><tr><th>Doctor<th>TIN<th class="num">Tax rate<th>Account number<th>Bank<th>Account name${canPrepare() && html`<th><span class="dim">Edit</span>`}</tr></thead>
         <tbody>${list.map((d) => html`<tr data-s="${`${d.name} ${d.tin} ${d.account_no}`.toLowerCase()}"><td>${d.name}<td class="nowrap">${d.tin || '–'}<td class="num">${d.rate_bp == null ? html`<span class="badge red">Missing</span>` : pct(d.rate_bp)}<td>${d.account_no || html`<span class="badge red">Missing</span>`}<td>${d.bank || html`<span class="badge red">Missing</span>`}<td>${d.account_name || '–'}${canPrepare() && html`<td><button data-ed="${d.id}" aria-label="Edit ${d.name}">Edit</button>`}</tr>`)}</tbody></table></div><p class="pad dim" id="none" hidden>No doctors match your search.</p></section>`
-        : empty('No doctors yet', 'Import a list with the headings Doctor, TIN, Tax Rate, Account Number, Account Name and Destination Bank, or add doctors one at a time.'),
-      canPrepare() && html`<button id="imp">Import List</button><input type="file" id="impf" accept=".xlsx,.csv" hidden><button class="primary" id="add">Add Doctor</button>`);
+        : empty('No doctors yet', 'Import a list with the headings Doctor, TIN, Tax Rate, Account Number, Account Name and Destination Bank, or add doctors one at a time. The payment tracker works too: it fills in banks and account numbers.'),
+      canPrepare() && html`${local && html`<button id="trk">Sample Tracker</button>`}<button id="imp">Import List</button><input type="file" id="impf" accept=".xlsx,.csv" hidden><button class="primary" id="add">Add Doctor</button>`);
       const find = $('#find');
       if (find) find.oninput = () => { const s = find.value.trim().toLowerCase(); let n = 0; $$('[data-s]').forEach((r) => { r.hidden = !r.dataset.s.includes(s); n += !r.hidden; }); $('#none').hidden = n > 0; };
       $$('[data-ed]').forEach((x) => { x.onclick = () => doctorSheet(list.find((d) => d.id === +x.dataset.ed)); });
       if (!canPrepare()) return;
       $('#add').onclick = () => doctorSheet({});
       $('#imp').onclick = () => $('#impf').click();
-      $('#impf').onchange = async (e) => {
-        const f = e.target.files[0]; if (!f) return;
+      const take = async (f) => {
+        if (!f) return;
         try {
-          const r = await api('POST', `/doctors/import?${new URLSearchParams({ filename: f.name })}`, f);
+          const file = `?${new URLSearchParams({ filename: f.name })}`, t = await api('POST', `/doctors/tracker${file}`, f);
+          if (t.tracker) return trackerReview(t);
+          const r = await api('POST', `/doctors/import${file}`, f);
           await route(true);
           toast(`${plural(r.added, 'doctor')} added${r.updated ? `, ${r.updated} filled in` : ''}${r.existing ? `, ${r.existing} already complete and left unchanged` : ''}`);
           if (r.problems.length) $('.stack').insertAdjacentHTML('afterbegin', html`<div class="note red" role="alert"><b>${plural(r.problems.length, 'row')} not added</b><ul>${r.problems.map((p) => html`<li>${p}</li>`)}</ul></div>`);
-        } catch (x) { toast(x.message); e.target.value = ''; }
+        } catch (x) { toast(x.message); $('#impf').value = ''; }
       };
+      $('#impf').onchange = (e) => take(e.target.files[0]);
+      if (local) $('#trk').onclick = () => take(local.tracker());
     };
   },
 
@@ -339,8 +365,8 @@ const pages = {
     if (user.role !== 'admin') return () => page('Settings', empty('Administrators only', 'Ask an administrator to change settings.'));
     const [s, users] = await Promise.all([api('GET', '/settings'), api('GET', '/users')]);
     return () => {
-      page('Settings', html`<section class="panel"><header><h2>Security Bank file</h2><button class="primary" id="save">Save Layout</button></header><div class="pad">
-          <p class="note">Match this to the template Security Bank gave you, then test one file with the bank before paying from it.</p>
+      page('Settings', html`<section class="panel"><header><h2>Payment list</h2><button class="primary" id="save">Save Layout</button></header><div class="pad">
+          <p class="note">The columns of the Excel list you download on the Security Bank page. It is for paying by hand; nothing is sent to the bank.</p>
           <div class="fields"><label class="f">Sheet name<input id="sname" maxlength="31" value="${s.layout.sheet}"></label></div><label class="c"><input type="checkbox" id="heads" ${s.layout.headings && 'checked'}>Include a heading row</label></div>
           <div class="scroll"><table><thead><tr><th>Heading<th>Contains<th><span class="dim">Order</span></tr></thead><tbody id="cols"></tbody></table></div><div class="pad"><div><button id="addcol">Add Column</button></div></div></section>
         <section class="panel" ${local && 'hidden'}><header><h2>People</h2><button id="adduser">Add Person</button></header><div class="scroll"><table><thead><tr><th>Name<th>Username<th>Role<th>Status<th><span class="dim">Manage</span></tr></thead><tbody>${users.map((u) => html`<tr><td>${u.name}<td>${u.username}<td>${ROLES[u.role]}<td>${u.active ? 'Active' : 'Off'}<td><div class="row"><button data-pw="${u.id}" aria-label="Reset password for ${u.name}">Reset Password</button>${u.id !== user.id && html`<button data-on="${u.id}" data-v="${u.active ? '' : '1'}" aria-label="Turn ${u.active ? 'off' : 'on'} ${u.name}">${u.active ? 'Turn Off' : 'Turn On'}</button>`}</div></tr>`)}</tbody></table></div></section>`);
@@ -357,7 +383,7 @@ const pages = {
       $('#addcol').onclick = () => { read(); cols.push({ heading: '', field: 'blank' }); draw(); $$('#cols input').at(-1).focus(); };
       act($('#save'), async () => { read(); await api('PUT', '/settings/layout', { sheet: $('#sname').value, headings: $('#heads').checked, columns: cols }); toast('Layout saved. New files will use it.'); });
       const pw = html`<label class="f">Password<input name="password" type="password" autocomplete="new-password" minlength="8" required><small>At least 8 characters or numbers</small></label>`;
-      $('#adduser').onclick = () => sheet({ title: 'Add Person', action: 'Add', body: html`<label class="f">Name<input name="name" required></label><label class="f">Username<input name="username" autocapitalize="none" autocomplete="off" maxlength="40" required></label><label class="f">Role<select name="role"><option value="preparer">Preparer: imports, computes and generates</option><option value="approver">Approver: approves or returns</option><option value="admin">Administrator: everything</option></select></label>${pw}`, submit: async (v) => { await api('POST', '/users', v); route(true); } });
+      $('#adduser').onclick = () => sheet({ title: 'Add Person', action: 'Add', body: html`<label class="f">Name<input name="name" required></label><label class="f">Username<input name="username" autocapitalize="none" autocomplete="off" maxlength="40" required></label><label class="f">Role<select name="role"><option value="preparer">Preparer: imports, computes and pays</option><option value="approver">Director: approves or returns</option><option value="admin">Administrator: everything</option></select></label>${pw}`, submit: async (v) => { await api('POST', '/users', v); route(true); } });
       $$('[data-pw]').forEach((x) => { x.onclick = () => sheet({ title: 'Reset Password', action: 'Reset', body: pw, submit: async (v) => { await api('PATCH', `/users/${x.dataset.pw}`, v); toast('Password reset'); } }); });
       $$('[data-on]').forEach((x) => act(x, async () => { await api('PATCH', `/users/${x.dataset.on}`, { active: !!x.dataset.v }); route(true); }));
     };
@@ -367,6 +393,72 @@ const pages = {
 const BANKS = ['SECURITY BANK CORPORATION', 'BANK OF THE PHILIPPINE ISLANDS', 'BDO UNIBANK, INC.', 'METROPOLITAN BANK AND TRUST COMPANY', 'CHINA BANKING CORPORATION', 'LAND BANK OF THE PHILIPPINES',
   'RIZAL COMMERCIAL BANKING CORPORATION', 'UNION BANK OF THE PHILIPPINES', 'PHILIPPINE NATIONAL BANK', 'PHILIPPINE SAVINGS BANK', 'BANK OF COMMERCE', 'EAST WEST BANKING CORPORATION', 'ASIA UNITED BANK CORPORATION',
   'GOTYME BANK CORPORATION', 'MARIBANK PHILIPPINES INC. (A RURAL BANK)', 'GLOBE XCHANGE, INC. (GCASH)'];
+/** One line per doctor and department, as they are paid; split further only when the bank handled its parts differently. */
+function payLines(b) {
+  const lines = new Map();
+  for (const a of b.apvs) {
+    const k = `${a.doctor_id}|${a.department}|${a.pay_ref}`, l = lines.get(k);
+    if (l) l.net += a.net; else lines.set(k, { p: b.payments.find((p) => p.doctor_id === a.doctor_id), department: a.department, net: a.net, state: a.pay_state, ref: a.pay_ref, date: a.bank_date, status: a.bank_status });
+  }
+  return [...lines.values()];
+}
+const PAID = { paid: ['Paid', 'green'], pending: ['Pending', 'orange'], failed: ['Failed', 'red'], '': ['Not paid yet', ''] };
+const payTable = (rows) => html`<div class="scroll"><table><thead><tr><th>Doctor<th>Bank<th>Account number<th>Department<th class="num">Amount<th>Status<th>Bank reference<th>Date</tr></thead><tbody>
+  ${rows.map((r) => html`<tr><td>${r.p.doctor}<td>${r.p.bank}<td class="nowrap">${r.p.account_no}<td>${r.department}<td class="num">${money(r.net)}<td><span class="badge ${PAID[r.state][1]}">${PAID[r.state][0]}</span>${r.state === 'failed' && html`<div class="dim">${r.status}</div>`}<td class="nowrap">${r.ref || '–'}<td class="nowrap">${day(r.date)}</tr>`)}</tbody>
+  <tfoot><tr><td colspan="4">Total<td class="num">${money(rows.reduce((s, r) => s + r.net, 0))}<td colspan="3"></tr></tfoot></table></div>`;
+const bankTotals = (b) => html`<dl class="panel sum">${[['Net to pay', b.totals.net], ['Paid', b.bank.paid], ['Pending', b.bank.pending], ['Failed', b.bank.failed], ['Not paid yet', b.bank.unpaid]].map(([k, v]) => html`<div><dt>${k}</dt><dd>₱${money(v)}</dd></div>`)}</dl>`;
+const doublesNote = (b) => b.doubles.length > 0 && html`<div class="note red"><b>Possible double payment</b><ul>${b.doubles.map((d) => html`<li>${d.doctor}: ₱${money(d.amount)} under ${d.ref}, already paid under another reference</li>`)}</ul></div>`;
+
+/** Security Bank's result, matched to approved batches. Nothing is saved until Import is pressed. */
+function resultReview(r, file) {
+  const ready = r.items.filter((i) => i.type !== 'problem'), bad = r.items.filter((i) => i.type === 'problem');
+  const skipped = [[r.same, 'already imported'], [r.earlier, 'dated before the batch was approved'], [r.other, 'to accounts not in an approved batch']].filter(([n]) => n).map(([n, t]) => `${n} ${t}`);
+  const table = (list) => html`<div class="scroll"><table><thead><tr><th>Bank reference<th>Date<th>Doctor<th class="num">Amount<th>Bank status<th>Result</tr></thead><tbody>
+    ${list.map((i) => html`<tr><td class="nowrap">${i.ref}<td class="nowrap">${day(i.date)}<td>${i.doctor}<td class="num">${money(i.amount)}<td><span class="badge ${PAID[i.state][1]}">${PAID[i.state][0]}</span><div class="dim">${i.status}</div><td>${i.batch && `${i.batch} · `}${i.covers}</tr>`)}</tbody></table></div>`;
+  page('Security Bank', html`${skipped.length > 0 && html`<div class="note"><b>Skipped payments</b><span>${skipped.join('; ')}</span></div>`}
+    ${bad.length > 0 && html`<section class="panel"><header><h2>${bad.length} to check</h2><span class="dim">Not imported</span></header>${table(bad)}</section>`}
+    <section class="panel"><header><h2>${plural(ready.length, 'payment')} matched</h2></header>${ready.length > 0 && table(ready)}</section>`,
+  html`<button id="rcancel">Cancel</button><button class="primary" id="rsave" ${!ready.length && 'disabled'}>Import ${plural(ready.length, 'Payment')}</button>`);
+  $('#rcancel').onclick = () => route(true);
+  act($('#rsave'), async () => {
+    const x = await api('POST', `/bank/import?${new URLSearchParams({ filename: file.name, expected: ready.length })}`, file);
+    toast(`${plural(x.imported, 'payment')} imported`);
+    location.hash = `#summary-${x.batch}`;
+  });
+}
+
+/** Accounts found in the payment tracker. Nothing is saved until Fill In is pressed. */
+function trackerReview(t) {
+  const of = (state) => t.items.filter((i) => i.state === state), account = (o) => `${o.bank} ${o.account_no}`;
+  const picks = new Map(), fresh = t.items.filter((i) => i.new).length;
+  let add = !t.items.some((i) => !i.new && i.state !== 'differs');
+  const draw = () => {
+    const show = (i) => add || !i.new, ready = of('ready').filter(show), check = of('check').filter(show), differs = of('differs');
+    const chosen = () => [...ready.map((i) => ({ name: i.name, ...i.options[0] })), ...check.filter((i) => picks.has(i)).map((i) => ({ name: i.name, ...i.options[picks.get(i)] }))];
+    page('Doctors', html`<div class="note"><b>Payment tracker: review before saving</b><span>Only blank details are filled in. An account number already on the Doctors page is never replaced.</span>
+        ${t.unnamed > 0 && html`<span>${plural(t.unnamed, 'payment')} skipped because the Name column is empty.</span>`}</div>
+      ${fresh > 0 && html`<label class="c"><input type="checkbox" id="fresh" ${add && 'checked'}> Also add ${plural(fresh, 'person', 'people')} not on the Doctors page</label>`}
+      ${check.length > 0 && html`<section class="panel"><header><h2>${check.length} to check</h2><span class="dim">Left blank unless you choose an account</span></header><div class="scroll"><table><thead><tr><th>Doctor<th>Why<th>Account to use</tr></thead><tbody>
+        ${check.map((i) => html`<tr><td>${i.name}${i.new && html` <span class="badge">New</span>`}<td>${i.reasons.map((r) => html`<div>${r}</div>`)}<td><select data-pick="${t.items.indexOf(i)}" aria-label="Account for ${i.name}"><option value="">Leave blank</option>${i.options.map((o, n) => html`<option value="${n}" ${picks.get(i) === n && 'selected'}>${account(o)} (${o.paid} paid${o.last ? `, last ${day(o.last)}` : ''})</option>`)}</select></tr>`)}</tbody></table></div></section>`}
+      ${differs.length > 0 && html`<section class="panel"><header><h2>${differs.length} different from the Doctors page</h2><span class="dim">Not changed</span></header><div class="scroll"><table><thead><tr><th>Doctor<th>On the Doctors page<th>In the tracker</tr></thead><tbody>
+        ${differs.map((i) => html`<tr><td>${i.name}<td>${account(i)}<td>${i.options.map((o) => html`<div>${account(o)}</div>`)}</tr>`)}</tbody></table></div></section>`}
+      <section class="panel"><header><h2>${ready.length} ready to fill in</h2><span class="dim">${t.on_file ? `${t.on_file} already on file` : ''}</span></header>${ready.length > 0 && html`<div class="scroll"><table><thead><tr><th>Doctor<th>Bank<th>Account number<th class="num">Paid<th>Last payment</tr></thead><tbody>
+        ${ready.map((i) => html`<tr><td>${i.name}${i.new && html` <span class="badge">New</span>`}<td>${i.options[0].bank}<td>${i.options[0].account_no}<td class="num">${i.options[0].paid}<td class="nowrap">${day(i.options[0].last)}</tr>`)}</tbody></table></div>`}</section>
+      ${t.missing.length > 0 && html`<details class="panel"><summary>${plural(t.missing.length, 'doctor')} not found in the tracker</summary><div class="pad">${t.missing.join('; ')}</div></details>`}`,
+      html`<button id="tcancel">Cancel</button><button class="primary" id="tsave"></button>`);
+    const count = () => { const n = chosen().length; $('#tsave').textContent = `Fill In ${plural(n, 'Account')}`; $('#tsave').disabled = !n; };
+    count();
+    if (fresh) $('#fresh').onchange = (e) => { add = e.target.checked; draw(); $('#fresh').focus(); };
+    $$('[data-pick]').forEach((x) => { x.onchange = () => { const i = t.items[x.dataset.pick]; if (x.value === '') picks.delete(i); else picks.set(i, +x.value); count(); }; });
+    $('#tcancel').onclick = () => route(true);
+    act($('#tsave'), async () => {
+      const r = await api('POST', '/doctors/accounts', { items: chosen().map(({ name, account_no, bank }) => ({ name, account_no, bank })) });
+      await route(true);
+      toast(`${plural(r.updated, 'doctor')} filled in${r.added ? `, ${r.added} added` : ''}`);
+    });
+  };
+  draw();
+}
 let reloadPreview = () => null;
 function doctorSheet(d) {
   sheet({ title: d.id ? 'Edit Doctor' : 'Add Doctor', action: 'Save', body: html`<label class="f">Name<input name="name" value="${d.name}" maxlength="120" required></label>
