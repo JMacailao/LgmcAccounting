@@ -25,7 +25,7 @@ function xlsx_text(DOMElement $el): string
     return $s;
 }
 
-/** First visible sheet with data; $rows[i] is spreadsheet row i + 1. */
+/** Every visible sheet with data, as name => rows; $rows[i] is spreadsheet row i + 1. */
 function read_xlsx(string $bytes): array
 {
     need_zip();
@@ -49,6 +49,7 @@ function read_xlsx(string $bytes): array
         $pr = $book->getElementsByTagNameNS('*', 'workbookPr')->item(0);
         $epoch = $pr && in_array($pr->getAttribute('date1904'), ['1', 'true'], true) ? 24107 : 25569;
         $kinds = xlsx_styles($zip);
+        $sheets = [];
         foreach ($book->getElementsByTagNameNS('*', 'sheet') as $s) {
             if (!in_array($s->getAttribute('state'), ['', 'visible'], true)) continue;
             $id = '';
@@ -56,8 +57,9 @@ function read_xlsx(string $bytes): array
             $xml = isset($rels[$id]) ? $zip->getFromName($rels[$id]) : false;
             if ($xml === false) continue;
             $rows = xlsx_rows($xml, $strings, $kinds, $epoch);
-            if ($rows) return $rows;
+            if ($rows) $sheets[trim($s->getAttribute('name'))] = $rows;
         }
+        if ($sheets) return $sheets;
         throw new UserError('This workbook has no rows.');
     } finally {
         if ($zip->filename) $zip->close();

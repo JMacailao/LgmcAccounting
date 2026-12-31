@@ -40,6 +40,14 @@ function db(): PDO
           batch_id INTEGER, doctor_id INTEGER, action TEXT NOT NULL, detail TEXT NOT NULL DEFAULT '');
         CREATE INDEX IF NOT EXISTS events_batch ON events(batch_id);
     ");
+    if ((int) $db->query('PRAGMA user_version')->fetchColumn() < 1) $db->exec("
+        BEGIN IMMEDIATE;
+        ALTER TABLE doctors ADD COLUMN bank TEXT NOT NULL DEFAULT '';
+        ALTER TABLE payments ADD COLUMN bank TEXT NOT NULL DEFAULT '';
+        ALTER TABLE apvs ADD COLUMN taxed INTEGER NOT NULL DEFAULT 0;
+        PRAGMA user_version = 1;
+        COMMIT;
+    ");
     return $db;
 }
 

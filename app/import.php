@@ -15,14 +15,26 @@ const DOCTOR_FIELDS = [
     'name' => ['label' => 'Doctor', 'required' => true, 'names' => ['doctor', 'doctor name', 'name', 'physician', 'payee']],
     'tin' => ['label' => 'TIN', 'required' => false, 'names' => ['tin', 'tin no']],
     'rate' => ['label' => 'Tax rate', 'required' => false, 'names' => ['tax rate', 'tax rate %', 'rate', 'ewt', 'ewt rate', 'withholding tax rate']],
-    'account_no' => ['label' => 'Account number', 'required' => false, 'names' => ['account no', 'account number', 'acct no', 'bank account', 'sb account no']],
+    'account_no' => ['label' => 'Account number', 'required' => false, 'names' => ['account no', 'account number', 'destination account no', 'destination account number', 'acct no', 'bank account', 'sb account no']],
     'account_name' => ['label' => 'Account name', 'required' => false, 'names' => ['account name', 'acct name']],
+    'bank' => ['label' => 'Bank', 'required' => false, 'names' => ['destination bank', 'bank', 'bank name']],
+];
+// A monthly PF summary: one tab per department, amounts already after tax.
+const SUMMARY_FIELDS = [
+    'date' => ['label' => 'Date', 'required' => false, 'names' => ['date']],
+    'name' => ['label' => 'Payment to', 'required' => true, 'names' => ['payment to', 'name', 'medical professional', 'doctor', 'payee']],
+    'amount' => ['label' => 'Amount', 'required' => true, 'names' => ['amount']],
+    'remarks' => ['label' => 'Remarks', 'required' => true, 'names' => ['remarks']],
 ];
 
-function read_rows(string $bytes, string $filename): array
+/** The first sheet only. */
+function read_rows(string $bytes, string $filename): array { return array_values(read_sheets($bytes, $filename))[0]; }
+
+/** @return array<string, array> sheet name => rows */
+function read_sheets(string $bytes, string $filename): array
 {
     if ($bytes === '') throw new UserError('This file is empty.');
-    if (preg_match('/\.csv$/i', $filename)) return parse_csv($bytes);
+    if (preg_match('/\.csv$/i', $filename)) return ['CSV' => parse_csv($bytes)];
     if (!preg_match('/\.xlsx$/i', $filename)) throw new UserError('Use an .xlsx or .csv file. For an older .xls file, choose Save As in Excel and pick .xlsx.');
     return read_xlsx($bytes);
 }
@@ -163,4 +175,53 @@ function parse_apvs(array $rows, array $match): array
         $out[] = ['row' => $i + 1, 'apv_no' => $apv, 'doctor' => $doctor, 'gross' => $gross, 'billed' => $billed, 'paid' => $paid, 'deductions' => $deductions, 'apv_date' => $date ?? '', 'particulars' => (string) $at('particulars'), 'problems' => $problems];
     }
     return $out;
+}
+
+/**
+ * Read a monthly PF summary workbook, or return null if this file isn't one.
+ * Its lines have no APV number, so the remark, role and position within them identify each line.
+ */
+function parse_summary(array $sheets): ?array
+{
+    $items = $tabs = $skipped = [];
+    $total = null;
+    foreach ($sheets as $name => $rows) {
+        $m = match_columns($rows, SUMMARY_FIELDS);
+        if ($m['missing']) {
+            $found = null;
+            foreach ($rows as $r) if (preg_match('/^\s*(grand )?total/i', (string) ($r[0] ?? ''))) $found = to_centavos($r[1] ?? '') ?? $found;
+            if ($found === null) $skipped[] = (string) $name;
+            $total = $found ?? $total;
+            continue;
+        }
+        $lines = $seen = [];
+        $sheetTotal = null;
+        for ($i = $m['headerRow'] + 1; $i < count($rows); $i++) {
+            $at = fn(string $f) => isset($m['map'][$f]) ? $rows[$i][$m['map'][$f]] ?? '' : '';
+            $payee = trim((string) $at('name'));
+            $raw = $at('amount');
+            if ($raw === '' && $payee === '') continue;
+            $amount = to_centavos($raw);
+            $isTotal = (bool) preg_grep('/^\s*(grand )?total\b/i', array_map('strval', $rows[$i]));
+            // An amount with no name under the last line is the tab's total, labelled or not.
+            $below = array_filter(array_slice($rows, $i + 1), fn($r) => trim((string) ($r[$m['map']['name']] ?? '')) !== '');
+            if ($isTotal || ($payee === '' && !$below)) { $sheetTotal ??= $amount; continue; }
+            $date = to_date($at('date'));
+            $remark = trim(preg_replace('/\s+/', ' ', (string) $at('remarks'))) ?: (string) $name;
+            $role = role_of($payee);
+            $id = $remark . ($role !== '' ? " ($role)" : '');
+            $key = strtolower($id) . '|' . name_key($payee);
+            $seen[$key] = ($seen[$key] ?? 0) + 1;
+            if ($seen[$key] > 1) $id .= " #$seen[$key]";
+            $problems = [];
+            if ($payee === '' || $payee === '#ERROR') $problems[] = 'No name';
+            if (!$amount) $problems[] = 'Amount isn’t valid';
+            $lines[] = ['row' => $i + 1, 'department' => (string) $name, 'apv_no' => $id, 'doctor' => $payee, 'gross' => $amount, 'billed' => $amount, 'paid' => 0, 'deductions' => 0,
+                'apv_date' => $date ?? '', 'particulars' => '', 'taxed' => 1, 'problems' => $problems];
+        }
+        if (!$lines) { $skipped[] = (string) $name; continue; }
+        $tabs[] = ['name' => (string) $name, 'lines' => count($lines), 'sum' => array_sum(array_column($lines, 'gross')), 'total' => $sheetTotal];
+        array_push($items, ...$lines);
+    }
+    return $tabs ? ['items' => $items, 'tabs' => $tabs, 'skipped' => $skipped, 'report_total' => $total] : null;
 }

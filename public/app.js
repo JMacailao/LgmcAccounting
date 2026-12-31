@@ -141,19 +141,20 @@ const STATUS = { draft: ['Draft', ''], returned: ['Returned', 'red'], generated:
 const badge = (s) => html`<span class="badge ${STATUS[s][1]}">${STATUS[s][0]}</span>`;
 const empty = (title, text, action) => html`<div class="panel empty"><h2>${title}</h2><p>${text}</p>${action}</div>`;
 const importBtn = () => canPrepare() && html`<a class="btn primary" href="#import">Import APV</a>`;
-const summary = (t) => html`<dl class="panel sum">${[['Gross PF', t.gross], ['Withholding tax', t.tax], ['Other deductions', t.deductions], ['Net to pay', t.net]].map(([k, v]) => html`<div><dt>${k}</dt><dd>${v == null ? '–' : `₱${money(v)}`}</dd></div>`)}</dl>`;
+const summary = (t) => html`<dl class="panel sum">${[['PF amount', t.gross], ['Withholding tax', t.tax], ['Other deductions', t.deductions], ['Net to pay', t.net]].map(([k, v]) => html`<div><dt>${k}</dt><dd>${v == null ? '–' : `₱${money(v)}`}</dd></div>`)}</dl>`;
 const history = (events) => html`<section class="panel"><header><h2>History</h2></header><ul class="log">${events.map((e) => html`<li><span>${e.action[0].toUpperCase() + e.action.slice(1)} by ${e.user}${e.detail && html` <span class="dim">· ${e.detail}</span>`}</span><span class="dim nowrap">${when(e.at)}</span></li>`)}</ul></section>`;
 const paymentTable = (b) => html`<section class="panel"><header><h2>Payments</h2><span class="dim">${plural(b.payments.length, 'doctor')}</span></header><div class="scroll"><table>
-  <thead><tr><th>Doctor<th>Account number<th>Account name<th class="num">Gross PF<th class="num">Tax<th class="num">Deductions<th class="num">Net</tr></thead>
-  <tbody>${b.payments.map((p) => html`<tr><td>${p.doctor}<td class="nowrap">${p.account_no || html`<span class="badge red">Missing</span>`}<td>${p.account_name}<td class="num">${money(p.gross)}<td class="num">${money(p.tax)}<td class="num">${money(p.deductions)}<td class="num">${money(p.net)}</tr>`)}</tbody>
-  <tfoot><tr><td colspan="3">Total<td class="num">${money(b.totals.gross)}<td class="num">${money(b.totals.tax)}<td class="num">${money(b.totals.deductions)}<td class="num">${money(b.totals.net)}</tr></tfoot></table></div></section>`;
+  <thead><tr><th>Doctor<th>Account number<th>Bank<th>Account name<th class="num">PF amount<th class="num">Tax<th class="num">Deductions<th class="num">Net</tr></thead>
+  <tbody>${b.payments.map((p) => html`<tr><td>${p.doctor}<td class="nowrap">${p.account_no || html`<span class="badge red">Missing</span>`}<td>${p.bank || html`<span class="badge red">Missing</span>`}<td>${p.account_name}<td class="num">${money(p.gross)}<td class="num">${money(p.tax)}<td class="num">${money(p.deductions)}<td class="num">${money(p.net)}</tr>`)}</tbody>
+  <tfoot><tr><td colspan="4">Total<td class="num">${money(b.totals.gross)}<td class="num">${money(b.totals.tax)}<td class="num">${money(b.totals.deductions)}<td class="num">${money(b.totals.net)}</tr></tfoot></table></div></section>`;
 
 /** Every patient, grouped under the doctor being paid. */
 function apvTable(b, edit) {
   const groups = b.payments.map((p) => ({ p, apvs: b.apvs.filter((a) => a.doctor_id === p.doctor_id) }));
-  return html`<div class="scroll"><table><thead><tr><th>Patient<th>APV number<th>Date<th>Department<th class="num">Gross PF<th class="num">Rate<th class="num">Tax<th class="num">Deductions<th class="num">Net${edit && html`<th><span class="dim">Remove</span>`}</tr></thead>
-    ${groups.map(({ p, apvs }) => html`<tbody><tr class="grp"><th scope="rowgroup" colspan="4">${p.doctor} <span class="dim">${plural(new Set(apvs.map((a) => a.particulars || a.apv_no)).size, 'patient')}</span></th><td class="num">${money(p.gross)}<td class="num">${pct(p.rate_bp)}<td class="num">${money(p.tax)}<td class="num">${money(p.deductions)}<td class="num">${money(p.net)}${edit && html`<td>`}</tr>
-      ${apvs.map((a) => html`<tr><td>${a.particulars || '–'}<td class="nowrap">${a.apv_no}<td class="nowrap">${day(a.apv_date)}<td>${a.department}<td class="num">${money(a.gross)}<td class="num">${pct(a.rate_bp)}<td class="num">${money(a.tax)}<td class="num">${edit ? html`<input class="num" inputmode="decimal" data-ded="${a.id}" value="${money(a.deductions)}" aria-label="Deductions for APV ${a.apv_no}, ${p.doctor}">` : money(a.deductions)}<td class="num">${money(a.net)}${edit && html`<td><button class="plain danger" data-rm="${a.id}" data-no="${a.apv_no}" aria-label="Remove APV ${a.apv_no}, ${p.doctor}">Remove</button>`}</tr>`)}</tbody>`)}</table></div>`;
+  const patients = groups.some((g) => g.apvs.some((a) => a.particulars)); // a monthly summary names none
+  return html`<div class="scroll"><table><thead><tr>${patients && html`<th>Patient`}<th>APV number<th>Date<th>Department<th class="num">PF amount<th class="num">Rate<th class="num">Tax<th class="num">Deductions<th class="num">Net${edit && html`<th><span class="dim">Remove</span>`}</tr></thead>
+    ${groups.map(({ p, apvs }) => html`<tbody><tr class="grp"><th scope="rowgroup" colspan="${patients ? 4 : 3}">${p.doctor} <span class="dim">${apvs.some((a) => a.particulars) ? plural(new Set(apvs.map((a) => a.particulars || a.apv_no)).size, 'patient') : plural(apvs.length, 'line')}</span></th><td class="num">${money(p.gross)}<td class="num">${apvs.every((a) => a.taxed) ? '' : pct(p.rate_bp)}<td class="num">${money(p.tax)}<td class="num">${money(p.deductions)}<td class="num">${money(p.net)}${edit && html`<td>`}</tr>
+      ${apvs.map((a) => html`<tr>${patients && html`<td>${a.particulars || '–'}`}<td class="nowrap">${a.apv_no}<td class="nowrap">${day(a.apv_date)}<td>${a.department}<td class="num">${money(a.gross)}<td class="num">${a.taxed ? 'After tax' : pct(a.rate_bp)}<td class="num">${money(a.tax)}<td class="num">${edit ? html`<input class="num" inputmode="decimal" data-ded="${a.id}" value="${money(a.deductions)}" aria-label="Deductions for APV ${a.apv_no}, ${p.doctor}">` : money(a.deductions)}<td class="num">${money(a.net)}${edit && html`<td><button class="plain danger" data-rm="${a.id}" data-no="${a.apv_no}" aria-label="Remove APV ${a.apv_no}, ${p.doctor}">Remove</button>`}</tr>`)}</tbody>`)}</table></div>`;
 }
 
 /** Load the batch in the address, or the most relevant one for this step. */
@@ -196,7 +197,7 @@ const pages = {
     const open = list.filter((b) => ['draft', 'returned'].includes(b.status));
     return () => {
       page('Import APV', html`<section class="panel pad"><div class="fields">
-          <label class="f">Department<input id="dept" list="depts" maxlength="80" autocomplete="off"><small>For example, Radiology</small></label><datalist id="depts">${depts.map((d) => html`<option value="${d}">`)}</datalist>
+          <label class="f">Department<input id="dept" list="depts" maxlength="80" autocomplete="off"><small>Not needed for a monthly summary file</small></label><datalist id="depts">${depts.map((d) => html`<option value="${d}">`)}</datalist>
           <label class="f">Add to<select id="batch"><option value="">New batch</option>${open.map((b) => html`<option value="${b.id}" ${b.id === +id && 'selected'}>${b.code} (${plural(b.apvs, 'APV')})</option>`)}</select><small>One batch can hold several departments</small></label></div>
         <label class="drop"><input type="file" accept=".xlsx,.csv">${icon('import')}<b id="fname">Choose or drop the APV file</b><span class="dim">Excel (.xlsx) or CSV, up to 5 MB</span></label>
         ${local && html`<div class="row"><span class="dim">No file yet? Try a sample:</span>${local.samples.map((x, i) => html`<button data-sample="${i}">${x.dept}</button>`)}</div>`}</section>
@@ -223,21 +224,24 @@ const pages = {
         const ready = r.items.filter((i) => !i.problems.length), bad = r.items.length - ready.length;
         const names = [...new Set(r.items.filter((i) => i.unknown).map((i) => i.doctor))], read = r.items.reduce((s, i) => s + (i.billed ?? 0), 0);
         $('#preview').innerHTML = html`
-          <details class="panel" ${r.missing.length > 0 && 'open'}><summary>Match columns</summary><div class="pad"><div class="fields">${r.fields.map((f) => html`<label class="f">${f.label}${f.required && ' (required)'}<select data-col="${f.key}"><option value="">Not in this file</option>${r.headings.map((h, i) => h && html`<option value="${i}" ${r.map[f.key] === i && 'selected'}>${h}</option>`)}</select></label>`)}</div></div></details>
+          ${r.tabs ? html`<div class="note"><b>Monthly PF summary with ${plural(r.tabs.length, 'department')}</b><span>Amounts are already after tax, so no tax will be deducted. Don’t also import the detailed reports for the same month, or doctors will be paid twice.</span></div>
+            ${r.skipped.length ? html`<div class="note"><b>${plural(r.skipped.length, 'tab')} not read</b><span>${r.skipped.join(', ')}. Each needs the headings Payment to, Amount and Remarks.</span></div>` : ''}
+            <details class="panel"><summary>Departments</summary><div class="scroll"><table><thead><tr><th>Department<th class="num">Lines<th class="num">Sum of lines<th class="num">Total in file<th class="num">Difference</tr></thead><tbody>${r.tabs.map((t) => html`<tr><td>${t.name}<td class="num">${t.lines}<td class="num">${money(t.sum)}<td class="num">${money(t.total)}<td class="num">${t.total == null ? '–' : money(t.sum - t.total)}</tr>`)}</tbody></table></div></details>` : ''}
+          <details class="panel" ${r.tabs && 'hidden'} ${r.missing.length > 0 && 'open'}><summary>Match columns</summary><div class="pad"><div class="fields">${r.fields.map((f) => html`<label class="f">${f.label}${f.required && ' (required)'}<select data-col="${f.key}"><option value="">Not in this file</option>${r.headings.map((h, i) => h && html`<option value="${i}" ${r.map[f.key] === i && 'selected'}>${h}</option>`)}</select></label>`)}</div></div></details>
           ${r.missing.length ? html`<div class="note red">Choose the column for: ${r.missing.join(', ')}.</div>`
           : !r.items.length ? empty('No APVs found', 'This file has headings but no APV rows under them. Check the column matches or choose another file.')
-          : html`${names.length > 0 && html`<div class="note"><b>${plural(names.length, 'doctor')} not in your list yet</b><span>Add them now, then fill in their tax rates and bank accounts before generating the file.</span><div><button id="addall">Add ${plural(names.length, 'Doctor')}</button></div></div>`}
-            ${r.report_total != null && (r.report_total === read ? html`<div class="note green">All rows add up to the report’s total of ₱${money(read)}.</div>` : html`<div class="note red">The rows add up to ₱${money(read)}, but the report’s total is ₱${money(r.report_total)}. Check the file before importing.</div>`)}
+          : html`${names.length > 0 && html`<div class="note"><b>${plural(names.length, 'doctor')} not in your list yet</b><span>Add them now, then fill in their bank accounts${r.tabs ? '' : ' and tax rates'} before generating the file.</span><div><button id="addall">Add ${plural(names.length, 'Doctor')}</button></div></div>`}
+            ${r.report_total != null && (r.report_total !== read && Math.abs(r.report_total - read) < 100 ? html`<div class="note">The rows add up to ₱${money(read)}. The file’s total is ₱${money(r.report_total)}, a difference of ${money(Math.abs(read - r.report_total))}, usually from rounding.</div>` : r.report_total === read ? html`<div class="note green">All rows add up to the report’s total of ₱${money(read)}.</div>` : html`<div class="note red">The rows add up to ₱${money(read)}, but the report’s total is ₱${money(r.report_total)}. Check the file before importing.</div>`)}
             <section class="panel"><header><h2>${ready.length} of ${plural(r.items.length, 'row')} ready</h2><button class="primary" id="go" ${!ready.length && 'disabled'}>Import ${plural(ready.length, 'APV')}</button></header>
             ${bad > 0 && html`<p class="pad dim">Rows with a problem won’t be imported. Fix them and import the file again; rows already imported are skipped.</p>`}
-            <div class="scroll"><table><thead><tr><th>Row<th>APV number<th>Date<th>Doctor<th>Patient<th class="num">PF to pay<th class="num">Deductions<th>Status</tr></thead><tbody>${r.items.map((i) => html`<tr><td>${i.row}<td class="nowrap">${i.apv_no || '–'}<td class="nowrap">${day(i.apv_date)}<td>${i.doctor || '–'}<td>${i.particulars || '–'}<td class="num">${money(i.gross)}<td class="num">${money(i.deductions)}<td><div class="row">${i.problems.length ? i.problems.map((p) => html`<span class="badge red">${p}</span>`) : html`<span class="badge green">Ready</span>`}${i.paid > 0 && !i.problems.length && html`<span class="badge">Less ${money(i.paid)} already paid</span>`}${i.unknown && html`<button data-add="${i.doctor}" aria-label="Add ${i.doctor}">Add Doctor</button>`}</div></tr>`)}</tbody>
+            <div class="scroll"><table><thead><tr><th>Row<th>APV number<th>Date<th>Doctor<th>${r.tabs ? 'Department' : 'Patient'}<th class="num">PF to pay<th class="num">Deductions<th>Status</tr></thead><tbody>${r.items.map((i) => html`<tr><td>${i.row}<td class="nowrap">${i.apv_no || '–'}<td class="nowrap">${day(i.apv_date)}<td>${i.doctor || '–'}<td>${i.particulars || i.department || '–'}<td class="num">${money(i.gross)}<td class="num">${money(i.deductions)}<td><div class="row">${i.problems.length ? i.problems.map((p) => html`<span class="badge red">${p}</span>`) : html`<span class="badge green">Ready</span>`}${i.paid > 0 && !i.problems.length && html`<span class="badge">Less ${money(i.paid)} already paid</span>`}${i.unknown && html`<button data-add="${i.doctor}" aria-label="Add ${i.doctor}">Add Doctor</button>`}</div></tr>`)}</tbody>
             <tfoot><tr><td colspan="5">Ready to import<td class="num">${money(ready.reduce((s, i) => s + i.gross, 0))}<td class="num">${money(ready.reduce((s, i) => s + i.deductions, 0))}<td></tr></tfoot></table></div></section>`}`;
         $$('[data-col]').forEach((s) => { s.onchange = () => { columns = Object.fromEntries($$('[data-col]').map((x) => [x.dataset.col, x.value === '' ? null : +x.value])); load(); }; });
         $$('[data-add]').forEach((b) => { b.onclick = () => doctorSheet({ name: b.dataset.add }); });
         act($('#addall'), async () => { const x = await api('POST', '/doctors/names', { names }); toast(`${plural(x.added, 'doctor')} added`); await load(); });
         act($('#go'), async () => {
           const department = $('#dept').value.trim();
-          if (!department) { $('#dept').focus(); throw new Error('Enter the department first.'); }
+          if (!department && !r.tabs) { $('#dept').focus(); throw new Error('Enter the department first.'); }
           const res = await api('POST', `/import?${q({ filename: file.name, columns: JSON.stringify(columns), department, batch: $('#batch').value, expected: ready.length })}`, file);
           toast(`${plural(res.imported, 'APV')} imported and computed`);
           location.hash = `#compute-${res.batch}`;
@@ -253,7 +257,7 @@ const pages = {
     return () => {
       page('Auto Compute', html`<div class="row between"><div class="row"><h2>${b.code}</h2>${badge(b.status)}</div>${edit && html`<div class="row"><button class="plain danger" id="del">Delete Batch</button><a class="btn" href="#import-${b.id}">Add Another Department</a></div>`}</div>
         ${returnedNote(b)}${problemsNote(b)}${summary(b.totals)}
-        <section class="panel"><header><h2>Doctors and patients</h2><span class="dim">Net = gross PF − tax − deductions</span></header>${b.apvs.length ? apvTable(b, edit) : html`<p class="pad dim">This batch has no APVs left.</p>`}</section>${history(b.events)}`,
+        <section class="panel"><header><h2>Doctors and patients</h2><span class="dim">Net = PF amount − tax − deductions</span></header>${b.apvs.length ? apvTable(b, edit) : html`<p class="pad dim">This batch has no APVs left.</p>`}</section>${history(b.events)}`,
       html`${picker}${b.apvs.length > 0 && html`<a class="btn primary" href="#excel-${b.id}">Continue to SB Excel</a>`}`);
       bindFixes();
       $$('[data-ded]').forEach((i) => { i.onchange = async () => {
@@ -309,9 +313,9 @@ const pages = {
   async doctors() {
     const list = await api('GET', '/doctors');
     return () => {
-      page('Doctors', list.length ? html`<label class="f">Search<input type="search" id="find" placeholder="Name, TIN or account number"></label><section class="panel"><div class="scroll"><table><thead><tr><th>Doctor<th>TIN<th class="num">Tax rate<th>Account number<th>Account name${canPrepare() && html`<th><span class="dim">Edit</span>`}</tr></thead>
-        <tbody>${list.map((d) => html`<tr data-s="${`${d.name} ${d.tin} ${d.account_no}`.toLowerCase()}"><td>${d.name}<td class="nowrap">${d.tin || '–'}<td class="num">${d.rate_bp == null ? html`<span class="badge red">Missing</span>` : pct(d.rate_bp)}<td>${d.account_no || html`<span class="badge red">Missing</span>`}<td>${d.account_name || '–'}${canPrepare() && html`<td><button data-ed="${d.id}" aria-label="Edit ${d.name}">Edit</button>`}</tr>`)}</tbody></table></div><p class="pad dim" id="none" hidden>No doctors match your search.</p></section>`
-        : empty('No doctors yet', 'Import a list with the headings Doctor, TIN, Tax Rate, Account Number and Account Name, or add doctors one at a time.'),
+      page('Doctors', list.length ? html`<label class="f">Search<input type="search" id="find" placeholder="Name, TIN or account number"></label><section class="panel"><div class="scroll"><table><thead><tr><th>Doctor<th>TIN<th class="num">Tax rate<th>Account number<th>Bank<th>Account name${canPrepare() && html`<th><span class="dim">Edit</span>`}</tr></thead>
+        <tbody>${list.map((d) => html`<tr data-s="${`${d.name} ${d.tin} ${d.account_no}`.toLowerCase()}"><td>${d.name}<td class="nowrap">${d.tin || '–'}<td class="num">${d.rate_bp == null ? html`<span class="badge red">Missing</span>` : pct(d.rate_bp)}<td>${d.account_no || html`<span class="badge red">Missing</span>`}<td>${d.bank || html`<span class="badge red">Missing</span>`}<td>${d.account_name || '–'}${canPrepare() && html`<td><button data-ed="${d.id}" aria-label="Edit ${d.name}">Edit</button>`}</tr>`)}</tbody></table></div><p class="pad dim" id="none" hidden>No doctors match your search.</p></section>`
+        : empty('No doctors yet', 'Import a list with the headings Doctor, TIN, Tax Rate, Account Number, Account Name and Destination Bank, or add doctors one at a time.'),
       canPrepare() && html`<button id="imp">Import List</button><input type="file" id="impf" accept=".xlsx,.csv" hidden><button class="primary" id="add">Add Doctor</button>`);
       const find = $('#find');
       if (find) find.oninput = () => { const s = find.value.trim().toLowerCase(); let n = 0; $$('[data-s]').forEach((r) => { r.hidden = !r.dataset.s.includes(s); n += !r.hidden; }); $('#none').hidden = n > 0; };
@@ -360,11 +364,14 @@ const pages = {
   },
 };
 
+const BANKS = ['SECURITY BANK CORPORATION', 'BANK OF THE PHILIPPINE ISLANDS', 'BDO UNIBANK, INC.', 'METROPOLITAN BANK AND TRUST COMPANY', 'CHINA BANKING CORPORATION', 'LAND BANK OF THE PHILIPPINES',
+  'RIZAL COMMERCIAL BANKING CORPORATION', 'UNION BANK OF THE PHILIPPINES', 'PHILIPPINE NATIONAL BANK', 'PHILIPPINE SAVINGS BANK', 'BANK OF COMMERCE', 'EAST WEST BANKING CORPORATION', 'ASIA UNITED BANK CORPORATION',
+  'GOTYME BANK CORPORATION', 'MARIBANK PHILIPPINES INC. (A RURAL BANK)', 'GLOBE XCHANGE, INC. (GCASH)'];
 let reloadPreview = () => null;
 function doctorSheet(d) {
   sheet({ title: d.id ? 'Edit Doctor' : 'Add Doctor', action: 'Save', body: html`<label class="f">Name<input name="name" value="${d.name}" maxlength="120" required></label>
     <div class="fields"><label class="f">TIN<input name="tin" value="${d.tin}" maxlength="30"></label><label class="f">Tax rate (%)<input name="rate" inputmode="decimal" value="${d.rate_bp == null ? '' : d.rate_bp / 100}"></label></div>
-    <label class="f">Security Bank account number<input name="account_no" inputmode="numeric" autocomplete="off" value="${d.account_no}"></label><label class="f">Account name<input name="account_name" value="${d.account_name}" maxlength="120"><small>Leave blank to use the doctor’s name</small></label>`,
+    <label class="f">Bank<input name="bank" list="banks" maxlength="120" value="${d.bank}"></label><datalist id="banks">${BANKS.map((b) => html`<option value="${b}">`)}</datalist><label class="f">Account number<input name="account_no" inputmode="numeric" autocomplete="off" value="${d.account_no}"></label><label class="f">Account name<input name="account_name" value="${d.account_name}" maxlength="120"><small>Leave blank to use the doctor’s name</small></label>`,
   submit: async (v) => { await api(d.id ? 'PUT' : 'POST', `/doctors${d.id ? `/${d.id}` : ''}`, v); toast('Doctor saved'); if ($('#preview')) reloadPreview(); else route(true); } });
 }
 

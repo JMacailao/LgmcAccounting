@@ -13,7 +13,7 @@ function doctor_input(array $b): array
     if ($rate !== '' && $bp === null) throw new UserError('Enter the tax rate as a percentage, such as 10.');
     $account = preg_replace('/[\s-]/', '', (string) ($b['account_no'] ?? ''));
     if (!preg_match('/^\d{0,30}$/D', $account)) throw new UserError('The account number can only contain digits.');
-    return ['name' => $name, 'name_key' => $key, 'tin' => text_input($b['tin'] ?? '', 'TIN', 30), 'rate_bp' => $bp, 'account_no' => $account, 'account_name' => text_input($b['account_name'] ?? '', 'Account name')];
+    return ['name' => $name, 'name_key' => $key, 'tin' => text_input($b['tin'] ?? '', 'TIN', 30), 'rate_bp' => $bp, 'account_no' => $account, 'account_name' => text_input($b['account_name'] ?? '', 'Account name'), 'bank' => text_input($b['bank'] ?? '', 'Bank')];
 }
 
 function save_doctor(array $user, array $body, int $id = 0): array
@@ -26,7 +26,7 @@ function save_doctor(array $user, array $body, int $id = 0): array
         $changes = [];
         foreach ($d as $k => $v) if ($k !== 'name_key' && $old[$k] !== $v) $changes[] = "$k: {$old[$k]} to $v";
         if (!$changes) return;
-        q('UPDATE doctors SET name=?,name_key=?,tin=?,rate_bp=?,account_no=?,account_name=? WHERE id=?', ...[...array_values($d), $id]);
+        q('UPDATE doctors SET name=?,name_key=?,tin=?,rate_bp=?,account_no=?,account_name=?,bank=? WHERE id=?', ...[...array_values($d), $id]);
         log_event($user, 'doctor changed', null, $id, implode('; ', $changes));
         touch_open_batches($id);
     });
@@ -36,11 +36,13 @@ function save_doctor(array $user, array $body, int $id = 0): array
 function fill_blanks(array $user, array $old, array $new): bool
 {
     $changed = [];
-    foreach (['tin', 'rate_bp', 'account_no', 'account_name'] as $k) {
+    foreach (['tin', 'rate_bp', 'account_no', 'account_name', 'bank'] as $k) {
+        // A bank belongs with its account: never pair a new bank with an account already on file under another number.
+        if ($k === 'bank' && $new['account_no'] !== $old['account_no']) continue;
         if (($old[$k] === null || $old[$k] === '') && $new[$k] !== null && $new[$k] !== '') { $old[$k] = $new[$k]; $changed[] = "$k: $new[$k]"; }
     }
     if (!$changed) return false;
-    q('UPDATE doctors SET tin=?,rate_bp=?,account_no=?,account_name=? WHERE id=?', $old['tin'], $old['rate_bp'], $old['account_no'], $old['account_name'], $old['id']);
+    q('UPDATE doctors SET tin=?,rate_bp=?,account_no=?,account_name=?,bank=? WHERE id=?', $old['tin'], $old['rate_bp'], $old['account_no'], $old['account_name'], $old['bank'], $old['id']);
     log_event($user, 'doctor changed', null, $old['id'], implode('; ', $changed));
     touch_open_batches($old['id']);
     return true;
@@ -51,7 +53,7 @@ function touch_open_batches(int $doctor): void
 }
 function add_doctor(array $user, array $d): void
 {
-    q('INSERT INTO doctors (name,name_key,tin,rate_bp,account_no,account_name) VALUES (?,?,?,?,?,?)', ...array_values($d));
+    q('INSERT INTO doctors (name,name_key,tin,rate_bp,account_no,account_name,bank) VALUES (?,?,?,?,?,?,?)', ...array_values($d));
     log_event($user, 'doctor added', null, (int) db()->lastInsertId(), $d['name']);
 }
 
@@ -75,7 +77,7 @@ function add_names(array $user, array $body): array
 function import_doctors(array $user, array $rows): array
 {
     $m = match_columns($rows, DOCTOR_FIELDS);
-    if ($m['missing']) throw new UserError('No Doctor column was found. Use the headings Doctor, TIN, Tax Rate, Account Number and Account Name.');
+    if ($m['missing']) throw new UserError('No Doctor column was found. Use the headings Doctor, TIN, Tax Rate, Account Number, Account Name and Destination Bank.');
     return transaction(function () use ($user, $rows, $m) {
         $r = ['added' => 0, 'updated' => 0, 'existing' => 0, 'problems' => []];
         for ($i = $m['headerRow'] + 1; $i < count($rows); $i++) {

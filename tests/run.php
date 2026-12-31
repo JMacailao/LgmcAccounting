@@ -28,6 +28,7 @@ same([['Peña']], parse_csv("Pe\xF1a"));
 
 same(name_key('Reyes, Antonio, MD'), name_key('Reyes, Antonio, MD- Attending'));
 same('Cruz, Ana, MD', without_role('Cruz, Ana, MD - Surgeon ')); same('Cruz, Ana Jr', without_title('Cruz, Ana Jr, MD'));
+same('Clinical', role_of('Lim, Nadia, MD CLINICAL')); same('Surgeon', role_of('Lim, N, MD-Surgeon ')); same('', role_of('Lim, N, MD'));
 same('Madla-Ramos, Ana, MD', without_role('Madla-Ramos, Ana, MD'));
 
 // The hospital's Cash Professional Fees report: headings sit beside their data
@@ -96,7 +97,7 @@ $prep('GET', '/users', null, 403);
 $file = fn(string $n): string => file_get_contents(__DIR__ . "/../samples/$n");
 same(4, $prep('POST', '/doctors/import?filename=d.csv', $file('doctors.csv'))['added']);
 same(['added' => 1], $prep('POST', '/doctors/names', ['names' => ['Lim, Nadia, MD', 'Santos, Maria L., MD - Attending', 'Lim, Nadia, MD']]));
-$fill = "Doctor,Tax Rate,Account Number\n\"Lim, Nadia\",10,0000012345699\n\"Santos, Maria L.\",5,999";
+$fill = "Doctor,Tax Rate,Account Number,Destination Bank\n\"Lim, Nadia\",10,0000012345699,GOTYME BANK CORPORATION\n\"Santos, Maria L.\",5,999";
 same(['added' => 0, 'updated' => 1, 'existing' => 1, 'problems' => []], $prep('POST', '/doctors/import?filename=d.csv', $fill));
 $p = $prep('POST', '/import/preview?filename=r.csv', $file('apv-radiology.csv'));
 same([0, 0, 0, 1, 0], array_map(fn($i) => count($i['problems']), $p['items']));
@@ -133,11 +134,34 @@ $appr('POST', "/batches/$id/approve", ['revision' => $d['revision']]);
 [$head, $xlsx] = $prep('GET', "/batches/$id/file");
 same(false, str_contains($head, 'NOT-APPROVED'));
 $out = read_rows($xlsx, 'f.xlsx');
-same(['Account Number', 'Account Name', 'Amount', 'Reference'], $out[0]);
+same(['Account Number', 'Account Name', 'Destination Bank', 'Amount', 'Reference'], $out[0]);
 same('0000012345678', $out[4][0]);
-same(12047797 - 10000, array_sum(array_map(fn($r) => to_centavos($r[2]), array_slice($out, 1))));
+same(12047797 - 10000, array_sum(array_map(fn($r) => to_centavos($r[3]), array_slice($out, 1))));
 same($d['totals']['net'], 12047797 - 10000);
 $prep('DELETE', "/batches/$id", null, 409);
+// Monthly summary: every department at once, no second tax deduction
+$sum = $file('pf-summary.xlsx');
+$prep('POST', '/doctors/names', ['names' => ['Dizon, Carla, RN']]);
+$p = $prep('POST', '/import/preview?filename=s.xlsx', $sum);
+same(['CASH', 'LABORATORY'], array_column($p['tabs'], 'name'));
+same([], $p['skipped']); same([1421000, 598552], array_column($p['tabs'], 'sum')); same([1421000, 598551], array_column($p['tabs'], 'total')); same(2019551, $p['report_total']);
+same([[], [], [], [], [], []], array_column($p['items'], 'problems'));
+same(['PF CASH NOVEMBER 2026', 'PF CASH NOVEMBER 2026 (Attending)'], [$p['items'][0]['apv_no'], $p['items'][1]['apv_no']]);
+$id2 = $prep('POST', '/import?filename=s.xlsx&expected=6', $sum)['batch'];
+$d = $prep('GET', "/batches/$id2");
+same(['gross' => 2019552, 'tax' => 0, 'deductions' => 0, 'net' => 2019552], $d['totals']);
+same([['No bank account number', 'No bank']], [array_column($d['problems'], 'problem')]);
+$prep('POST', '/import?filename=s.xlsx&expected=6', $sum, 400);
+$diz = array_values(array_filter($prep('GET', '/doctors'), fn($x) => str_starts_with($x['name'], 'Dizon')))[0];
+$prep('PUT', "/doctors/{$diz['id']}", ['account_no' => '123', 'bank' => 'BDO UNIBANK, INC.'] + $diz);
+$old = $admin('GET', '/settings')['layout'];
+$admin('PUT', '/settings/layout', ['columns' => array_values(array_filter($old['columns'], fn($c) => $c['field'] !== 'bank'))] + $old);
+$rev = fn() => $prep('GET', "/batches/$id2")['revision'];
+$prep('POST', "/batches/$id2/generate", ['pay_date' => '2026-12-31', 'revision' => $rev()], 400);
+$admin('PUT', '/settings/layout', $old);
+$prep('POST', "/batches/$id2/generate", ['pay_date' => '2026-12-31', 'revision' => $rev()]);
+same('BDO UNIBANK, INC.', read_rows($prep('GET', "/batches/$id2/file")[1], 'f.xlsx')[2][2]);
+
 // Turning someone off ends their session.
 $people = array_column($admin('GET', '/users'), 'id', 'username');
 $admin('PATCH', "/users/{$people['prep']}", ['active' => false]);

@@ -43,10 +43,17 @@ function pesos(int $centavos): string
     return ($centavos < 0 ? '-' : '') . intdiv(abs($centavos), 100) . '.' . str_pad((string) (abs($centavos) % 100), 2, '0', STR_PAD_LEFT);
 }
 
+const ROLE = '/\b(M\.?\s?D\.?|R\.?\s?N\.?)(?:\s*[-–]\s*([\p{L} ]+)|\s+(attending|surgeon|clinical))$/iu';
+
 /** "Cruz, Ana, MD - Surgeon" is a role on one bill, not part of the name. */
 function without_role(string $name): string
 {
-    return trim(preg_replace('/\b(M\.?\s?D\.?|R\.?\s?N\.?)\s*[-–]\s*[\p{L} ]+$/iu', '$1', trim($name)));
+    return trim(preg_replace(ROLE, '$1', trim($name)));
+}
+/** That role, such as "Surgeon", or ''. */
+function role_of(string $name): string
+{
+    return preg_match(ROLE, trim($name), $m) ? ucfirst(strtolower(trim($m[3] ?? $m[2]))) : '';
 }
 /** The name without MD or RN, for the bank. */
 function without_title(string $name): string

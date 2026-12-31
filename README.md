@@ -34,6 +34,12 @@ php -S localhost:3000 -t public
 
 Try it with the made-up files in `samples/`: import `doctors.csv` under Doctors, then the APV files.
 
+## Monthly PF summary
+
+The PF summary workbook (one tab per department with Payment to, Amount and Remarks) imports in one go. Its amounts are
+already after tax, so no tax is deducted. Don't also import the detailed reports for the same month: the two can't be
+matched to each other, so doctors would be paid twice. Importing the same summary again is blocked.
+
 ## APV files
 
 The Cash Professional Fees report (`FMS_ADHOC_PrintCashPF.xlsx`) can be imported as it is. Each document number and doctor

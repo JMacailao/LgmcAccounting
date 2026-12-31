@@ -237,8 +237,14 @@ const DOCTOR_FIELDS = {
   name: { label: 'Doctor', required: true, names: ['doctor', 'doctor name', 'name', 'physician', 'payee'] },
   tin: { label: 'TIN', names: ['tin', 'tin no'] },
   rate: { label: 'Tax rate', names: ['tax rate', 'tax rate %', 'rate', 'ewt', 'ewt rate', 'withholding tax rate'] },
-  account_no: { label: 'Account number', names: ['account no', 'account number', 'acct no', 'bank account', 'sb account no'] },
+  account_no: { label: 'Account number', names: ['account no', 'account number', 'destination account no', 'destination account number', 'acct no', 'bank account', 'sb account no'] },
   account_name: { label: 'Account name', names: ['account name', 'acct name'] },
+  bank: { label: 'Bank', names: ['destination bank', 'bank', 'bank name'] },
+};
+// A monthly PF summary: one tab per department, amounts already after tax.
+const SUMMARY_FIELDS = {
+  date: { label: 'Date', names: ['date'] }, name: { label: 'Payment to', required: true, names: ['payment to', 'name', 'medical professional', 'doctor', 'payee'] },
+  amount: { label: 'Amount', required: true, names: ['amount'] }, remarks: { label: 'Remarks', required: true, names: ['remarks'] },
 };
 
 const norm = (s) => String(s ?? '').toLowerCase().replace(/[._:()]/g, ' ').replace(/\s+/g, ' ').trim();
@@ -306,7 +312,9 @@ function matchColumns(rows, fields, chosen = {}) {
 }
 
 /** "Cruz, Ana, MD - Surgeon" is a role on one bill, not part of the name. */
-const withoutRole = (n) => String(n ?? '').trim().replace(/\b(M\.?\s?D\.?|R\.?\s?N\.?)\s*[-–]\s*[\p{L} ]+$/iu, '$1').trim();
+const ROLE = /\b(M\.?\s?D\.?|R\.?\s?N\.?)(?:\s*[-–]\s*([\p{L} ]+)|\s+(attending|surgeon|clinical))$/iu;
+const withoutRole = (n) => String(n ?? '').trim().replace(ROLE, '$1').trim();
+const roleOf = (n) => { const m = ROLE.exec(String(n).trim()), r = (m?.[3] ?? m?.[2] ?? '').trim().toLowerCase(); return r && r[0].toUpperCase() + r.slice(1); };
 const withoutTitle = (n) => withoutRole(n).replace(/[\s,]+(M\.?\s?D\.?|R\.?\s?N\.?)$/iu, '').trim();
 
 /** "Dr. Maria Santos, MD" and "SANTOS, MARIA" are the same person. */
@@ -373,17 +381,53 @@ function parseApvs(rows, match) {
   return out;
 }
 
+/** Same reading of a monthly PF summary as parse_summary() in app/import.php; null if the file isn't one. */
+function parseSummary(sheets) {
+  const items = [], tabs = [], skipped = [], isTotal = (r) => r.some((v) => /^\s*(grand )?total\b/i.test(String(v)));
+  let report_total = null;
+  for (const { name, rows } of sheets) {
+    const m = matchColumns(rows, SUMMARY_FIELDS);
+    if (m.missing.length) {
+      let found = null;
+      for (const r of rows) if (/^\s*(grand )?total/i.test(String(r[0] ?? ''))) found = toCentavos(r[1] ?? '') ?? found;
+      if (found == null) skipped.push(name);
+      report_total = found ?? report_total;
+      continue;
+    }
+    const lines = [], seen = new Map(), payeeOf = (r) => String(r[m.map.name] ?? '').trim();
+    let total = null;
+    for (let i = m.headerRow + 1; i < rows.length; i++) {
+      const at = (f) => (f in m.map ? rows[i][m.map[f]] ?? '' : ''), payee = payeeOf(rows[i]);
+      if (at('amount') === '' && !payee) continue;
+      const amount = toCentavos(at('amount'));
+      if (isTotal(rows[i]) || (!payee && !rows.slice(i + 1).some(payeeOf))) { total ??= amount; continue; }
+      const date = toDate(at('date')), role = roleOf(payee), problems = [];
+      let id = (String(at('remarks')).replace(/\s+/g, ' ').trim() || name) + (role ? ` (${role})` : '');
+      const key = `${id.toLowerCase()}|${nameKey(payee)}`;
+      seen.set(key, (seen.get(key) ?? 0) + 1);
+      if (seen.get(key) > 1) id += ` #${seen.get(key)}`;
+      if (!payee || payee === '#ERROR') problems.push('No name');
+      if (!amount) problems.push('Amount isn’t valid');
+      lines.push({ row: i + 1, department: name, apv_no: id, doctor: payee, gross: amount, billed: amount, paid: 0, deductions: 0, apv_date: date ?? '', particulars: '', taxed: 1, problems });
+    }
+    if (!lines.length) { skipped.push(name); continue; }
+    tabs.push({ name, lines: lines.length, sum: lines.reduce((s, x) => s + (x.gross ?? 0), 0), total });
+    items.push(...lines);
+  }
+  return tabs.length ? { items, tabs, skipped, report_total } : null;
+}
+
 const BANK_FIELDS = {
-  account_no: 'Account number', account_name: 'Account name', amount: 'Net amount', reference: 'Batch reference',
+  account_no: 'Account number', account_name: 'Account name', bank: 'Destination bank', amount: 'Net amount', reference: 'Batch reference',
   doctor: 'Doctor', tin: 'TIN', pay_date: 'Payment date', blank: 'Blank column',
 };
 const DEFAULT_LAYOUT = { sheet: 'Sheet1', headings: true, columns: [
-  { heading: 'Account Number', field: 'account_no' }, { heading: 'Account Name', field: 'account_name' },
+  { heading: 'Account Number', field: 'account_no' }, { heading: 'Account Name', field: 'account_name' }, { heading: 'Destination Bank', field: 'bank' },
   { heading: 'Amount', field: 'amount' }, { heading: 'Reference', field: 'reference' }] };
 const PEOPLE = [
   { id: 1, name: 'Paula', role: 'preparer' }, { id: 2, name: 'Alex', role: 'approver' }, { id: 3, name: 'Admin', role: 'admin' },
 ];
-const SAMPLES = {"doctors.csv":"Doctor,TIN,Tax Rate,Account Number,Account Name\n\"Santos, Maria L.\",000-000-001,10,0000012345678,MARIA L SANTOS\n\"Reyes, Antonio\",000-000-002,5,0000012345679,ANTONIO REYES\n\"Cruz, Elena P.\",000-000-003,10,0000012345680,ELENA P CRUZ\n\"Garcia, Ramon\",000-000-004,5,,RAMON GARCIA\n","apv-cash-pf.csv":"SAMPLE HOSPITAL,,,,,,,,,,,,,\nCash Professional Fees,,,,,,,,,,,,,\nDate : 11\/1\/2026 - 12\/31\/2026,,,,,,,,,,,,,\n,,Document Date,,Document No.,,Patient Name,,Doctor Name,,PF Amount,,Paid Amount,,Balance\nI,12\/01\/2026,,9001,,\"SAMPLE, PATIENT ONE\",,\"Santos, Maria L., MD\",,\"10,080.00\",,0.00,,\nI,12\/01\/2026,,9001,,\"SAMPLE, PATIENT ONE\",,\"Reyes, Antonio, MD - Surgeon\",,\"28,000.00\",,0.00,,\nI,12\/02\/2026,,9002,,\"SAMPLE, PATIENT TWO\",,\"Santos, Maria L., MD- Attending\",,626.40,,0.00,,\nI,12\/02\/2026,,9002,,\"SAMPLE, PATIENT TWO\",,\"Lim, Nadia, MD\",,\"6,000.00\",,0.00,,\nO,12\/03\/2026,,9003,,\"SAMPLE, PATIENT THREE\",,\"Dizon, Carla, RN\",,\"1,000.00\",,0.00,,\nO,12\/03\/2026,,9004,,\"SAMPLE, PATIENT FOUR\",,\"Lim, Nadia, MD - Attending\",,\"2,500.00\",,\"2,500.00\",,0.00,\nO,12\/03\/2026,,9005,,\"SAMPLE, PATIENT FIVE\",,\"Lim, Nadia, MD\",,\"4,000.00\",,\"1,500.00\",,\"2,500.00\",\nTotal \u003E\u003E,,,,,,,,,\"52,206.40\",,\"4,000.00\",,\"48,206.40\"\n","apv-radiology.csv":"Sample Hospital\nRadiology professional fees\nAPV No.,Date,Doctor,Patient,Gross PF,Other Deductions\nRAD-1024,12\/15\/2026,\"Dr. Maria L. Santos, MD\",Sample patient A,\"25,000.00\",\nRAD-1025,12\/15\/2026,\"Reyes, Antonio\",Sample patient B,\"18,450.50\",500.00\nRAD-1026,12\/16\/2026,\"Dr. Maria L. Santos, MD\",Sample patient C,\"7,333.33\",\nRAD-1026,12\/16\/2026,\"Santos, Maria L.\",Sample patient C,\"7,333.33\",\nRAD-1027,12\/16\/2026,\"Dr. Nadia Lim\",Sample patient D,\"9,000.00\",\n,,TOTAL,,\"67,117.16\",500.00\n","apv-surgery.csv":"APV No.,Date,Doctor,Particulars,Gross PF,Other Deductions\nSUR-0310,12\/17\/2026,\"Dra. Elena P. Cruz\",Appendectomy,\"60,000.00\",\"2,000.00\"\nSUR-0311,12\/18\/2026,\"Dr. Antonio Reyes\",Surgical assist,\"15,000.00\",\n"};
+const SAMPLES = {"doctors.csv":"Doctor,TIN,Tax Rate,Account Number,Account Name,Destination Bank\n\"Santos, Maria L.\",000-000-001,10,0000012345678,MARIA L SANTOS,SECURITY BANK CORPORATION\n\"Reyes, Antonio\",000-000-002,5,0000012345679,ANTONIO REYES,BANK OF THE PHILIPPINE ISLANDS\n\"Cruz, Elena P.\",000-000-003,10,0000012345680,ELENA P CRUZ,SECURITY BANK CORPORATION\n\"Garcia, Ramon\",000-000-004,5,,RAMON GARCIA,SECURITY BANK CORPORATION\n","apv-cash-pf.csv":"SAMPLE HOSPITAL,,,,,,,,,,,,,\nCash Professional Fees,,,,,,,,,,,,,\nDate : 11\/1\/2026 - 12\/31\/2026,,,,,,,,,,,,,\n,,Document Date,,Document No.,,Patient Name,,Doctor Name,,PF Amount,,Paid Amount,,Balance\nI,12\/01\/2026,,9001,,\"SAMPLE, PATIENT ONE\",,\"Santos, Maria L., MD\",,\"10,080.00\",,0.00,,\nI,12\/01\/2026,,9001,,\"SAMPLE, PATIENT ONE\",,\"Reyes, Antonio, MD - Surgeon\",,\"28,000.00\",,0.00,,\nI,12\/02\/2026,,9002,,\"SAMPLE, PATIENT TWO\",,\"Santos, Maria L., MD- Attending\",,626.40,,0.00,,\nI,12\/02\/2026,,9002,,\"SAMPLE, PATIENT TWO\",,\"Lim, Nadia, MD\",,\"6,000.00\",,0.00,,\nO,12\/03\/2026,,9003,,\"SAMPLE, PATIENT THREE\",,\"Dizon, Carla, RN\",,\"1,000.00\",,0.00,,\nO,12\/03\/2026,,9004,,\"SAMPLE, PATIENT FOUR\",,\"Lim, Nadia, MD - Attending\",,\"2,500.00\",,\"2,500.00\",,0.00,\nO,12\/03\/2026,,9005,,\"SAMPLE, PATIENT FIVE\",,\"Lim, Nadia, MD\",,\"4,000.00\",,\"1,500.00\",,\"2,500.00\",\nTotal \u003E\u003E,,,,,,,,,\"52,206.40\",,\"4,000.00\",,\"48,206.40\"\n","apv-radiology.csv":"Sample Hospital\nRadiology professional fees\nAPV No.,Date,Doctor,Patient,Gross PF,Other Deductions\nRAD-1024,12\/15\/2026,\"Dr. Maria L. Santos, MD\",Sample patient A,\"25,000.00\",\nRAD-1025,12\/15\/2026,\"Reyes, Antonio\",Sample patient B,\"18,450.50\",500.00\nRAD-1026,12\/16\/2026,\"Dr. Maria L. Santos, MD\",Sample patient C,\"7,333.33\",\nRAD-1026,12\/16\/2026,\"Santos, Maria L.\",Sample patient C,\"7,333.33\",\nRAD-1027,12\/16\/2026,\"Dr. Nadia Lim\",Sample patient D,\"9,000.00\",\n,,TOTAL,,\"67,117.16\",500.00\n","apv-surgery.csv":"APV No.,Date,Doctor,Particulars,Gross PF,Other Deductions\nSUR-0310,12\/17\/2026,\"Dra. Elena P. Cruz\",Appendectomy,\"60,000.00\",\"2,000.00\"\nSUR-0311,12\/18\/2026,\"Dr. Antonio Reyes\",Surgical assist,\"15,000.00\",\n","pf-summary.xlsx":"UEsDBBQAAAAIAPI7n11Gx01IlQAAAM0AAAAQAAAAZG9jUHJvcHMvYXBwLnhtbE3PTQvCMAwG4L9SdreZih6kDkQ9ip68zy51hbYpbYT67+0EP255ecgboi6JIia2mEXxLuRtMzLHDUDWI\/o+y8qhiqHke64x3YGMsRoPpB8eA8OibdeAhTEMOMzit7Dp1C5GZ3XPlkJ3sjpRJsPiWDQ6sScfq9wcChDneiU+ixNLOZcrBf+LU8sVU57mym\/8ZAW\/B7oXUEsDBBQAAAAIAPI7n1339weu7gAAACsCAAARAAAAZG9jUHJvcHMvY29yZS54bWzNksFqwzAMhl9l+J4oTiADk+aysVMLgxU2djO22prFjrE1kr79HK9NGdsD7Gjp96dPoE55ocaAz2H0GMhgvJvt4KJQfsNORF4ARHVCK2OZEi41D2OwktIzHMFL9SGPCHVVtWCRpJYkYQEWfiWyvtNKqICSxnDBa7Xi\/WcYMkwrwAEtOorASw6sXyb68zx0cAMsMMJg43cB9UrM1T+xuQPskpyjWVPTNJVTk3NpBw5vu+1LXrcwLpJ0CtOvaASdPW7YdfJr8\/C4f2J9XdVtweui4fvqXjRcNO374vrD7yZsR20O5h8bXwX7Dn7dRf8FUEsDBBQAAAAIAPI7n12ZXJwjEAYAAJwnAAATAAAAeGwvdGhlbWUvdGhlbWUxLnhtbO1aW3PaOBR+76\/QeGf2bQvGNoG2tBNzaXbbtJmE7U4fhRFYjWx5ZJGEf79HNhDLlg3tkk26mzwELOn7zkVH5+g4efPuLmLohoiU8nhg2S\/b1ru3L97gVzIkEUEwGaev8MAKpUxetVppAMM4fckTEsPcgosIS3gUy9Zc4FsaLyPW6rTb3VaEaWyhGEdkYH1eLGhA0FRRWm9fILTlHzP4FctUjWWjARNXQSa5iLTy+WzF\/NrePmXP6TodMoFuMBtYIH\/Ob6fkTlqI4VTCxMBqZz9Wa8fR0kiAgsl9lAW6Sfaj0xUIMg07Op1YznZ89sTtn4zK2nQ0bRrg4\/F4OLbL0otwHATgUbuewp30bL+kQQm0o2nQZNj22q6RpqqNU0\/T933f65tonAqNW0\/Ta3fd046Jxq3QeA2+8U+Hw66JxqvQdOtpJif9rmuk6RZoQkbj63oSFbXlQNMgAFhwdtbM0gOWXin6dZQa2R273UFc8FjuOYkR\/sbFBNZp0hmWNEZynZAFDgA3xNFMUHyvQbaK4MKS0lyQ1s8ptVAaCJrIgfVHgiHF3K\/99Ze7yaQzep19Os5rlH9pqwGn7bubz5P8c+jkn6eT101CznC8LAnx+yNbYYcnbjsTcjocZ0J8z\/b2kaUlMs\/v+QrrTjxnH1aWsF3Pz+SejHIju932WH32T0duI9epwLMi15RGJEWfyC265BE4tUkNMhM\/CJ2GmGpQHAKkCTGWoYb4tMasEeATfbe+CMjfjYj3q2+aPVehWEnahPgQRhrinHPmc9Fs+welRtH2Vbzco5dYFQGXGN80qjUsxdZ4lcDxrZw8HRMSzZQLBkGGlyQmEqk5fk1IE\/4rpdr+nNNA8JQvJPpKkY9psyOndCbN6DMawUavG3WHaNI8ev4F+Zw1ChyRGx0CZxuzRiGEabvwHq8kjpqtwhErQj5iGTYacrUWgbZxqYRgWhLG0XhO0rQR\/FmsNZM+YMjszZF1ztaRDhGSXjdCPmLOi5ARvx6GOEqa7aJxWAT9nl7DScHogstm\/bh+htUzbCyO90fUF0rkDyanP+kyNAejmlkJvYRWap+qhzQ+qB4yCgXxuR4+5Xp4CjeWxrxQroJ7Af\/R2jfCq\/iCwDl\/Ln3Ppe+59D2h0rc3I31nwdOLW95GblvE+64x2tc0LihjV3LNyMdUr5Mp2DmfwOz9aD6e8e362SSEr5pZLSMWkEuBs0EkuPyLyvAqxAnoZFslCctU02U3ihKeQhtu6VP1SpXX5a+5KLg8W+Tpr6F0PizP+Txf57TNCzNDt3JL6raUvrUmOEr0scxwTh7LDDtnPJIdtnegHTX79l125COlMFOXQ7gaQr4Dbbqd3Do4npiRuQrTUpBvw\/npxXga4jnZBLl9mFdt59jR0fvnwVGwo+88lh3HiPKiIe6hhpjPw0OHeXtfmGeVxlA0FG1srCQsRrdguNfxLBTgZGAtoAeDr1EC8lJVYDFbxgMrkKJ8TIxF6HDnl1xf49GS49umZbVuryl3GW0iUjnCaZgTZ6vK3mWxwVUdz1Vb8rC+aj20FU7P\/lmtyJ8MEU4WCxJIY5QXpkqi8xlTvucrScRVOL9FM7YSlxi84+bHcU5TuBJ2tg8CMrm7Oal6ZTFnpvLfLQwJLFuIWRLiTV3t1eebnK56Inb6l3fBYPL9cMlHD+U751\/0XUOufvbd4\/pukztITJx5xREBdEUCI5UcBhYXMuRQ7pKQBhMBzZTJRPACgmSmHICY+gu98gy5KRXOrT45f0Usg4ZOXtIlEhSKsAwFIRdy4+\/vk2p3jNf6LIFthFQyZNUXykOJwT0zckPYVCXzrtomC4Xb4lTNuxq+JmBLw3punS0n\/9te1D20Fz1G86OZ4B6zh3OberjCRaz\/WNYe+TLfOXDbOt4DXuYTLEOkfsF9ioqAEativrqvT\/klnDu0e\/GBIJv81tuk9t3gDHzUq1qlZCsRP0sHfB+SBmOMW\/Q0X48UYq2msa3G2jEMeYBY8wyhZjjfh0WaGjPVi6w5jQpvQdVA5T\/b1A1o9g00HJEFXjGZtjaj5E4KPNz+7w2wwsSO4e2LvwFQSwMEFAAAAAgA8jufXYijD93uAQAAtwQAABgAAAB4bC93b3Jrc2hlZXRzL3NoZWV0MS54bWyVlN9vmzAQx\/8Vi4c9xkADaztAIjRVooWCgLTqoxOOHypgZpxk++9nkwbRKUTag8Xd+e57n0O2rRNlH10BwNHvumo6Wyk4bx8x7vYF1KSb0RYasZNRVhMuXJbjrmVA0r6orrCuqiauSdkojtXHQuZY9MCrsoGQoe5Q14T9WUBFT7aiKZdAVOYFlwHsWC3JIQa+bUMmPDyopGUNTVfSBjHIbMXVHj1T5vcJryWcupGN5CQ7Sj+ks05tRZVAUMGeSwUiPkfwoKqkkMD49ampDC1l4di+qD\/3s4tZdqQDj1ZvZcoLW7lXUAoZOVQ8oqcVfM5jDIBPhBPHYvSEmJzTsfbSkL1FXtnI\/xNzJuKlaMSd2PXDzRKtgjhcJ+7GwlywyC28F0vIDFr6oKVPaIXPKN76vhu9o806Tm5o3Q1ad5NaX8v77MVUtusH25fkSoU3VREtBefP+AbjfGCcT2h4bry6RnnOlyfz6GhzXVMtfBwzTemJ\/\/cSvC79xTJCuqqbN+CMAc6YENu4iyBykyB6v4ZojBCNh3tjZmj\/QE7p\/gekOUCaE2JJIM7ct5z\/kOsapzni1FXt4QvouRkeHXt5pX3C8rLpUAWZKFVn38Uk7HxNzg6nbf8k7CjntO7NQrwswGSC2M8o5RdH3tLhrXL+AlBLAwQUAAAACADyO59dE3Ada1ICAADXBgAAGAAAAHhsL3dvcmtzaGVldHMvc2hlZXQyLnhtbJWVUY+iMBDHv0rDsyuIgN4GSRDYaE6UAO5lH6tUbRZar9T17j79tbgSNGL0gTDTzvynP2ZS7CNln+UOIQ7+FDkpR8qO8\/2rqpbrHSpg2aV7RMTOhrICcuGyrVruGYJZlVTkqq5pllpATBTHrtYi5tj0wHNMUMRAeSgKyP6OUU6PI6WnnBdivN1xuaA69h5uUYL4ch8x4am1SoYLREpMCWBoM1Lc3qs\/lPFVwDtGx7JhA0myovRTOtNspGjyQChHay4VoHh9IQ\/luRQSx\/j9ranUJWVi0z6rv1XsgmUFS+TR\/BfO+G6kDBWQoQ085Dymxwn65jHrA\/qQQ8dm9AiY5HTstTRkbRGHifw+CWdiHYtC3EncMJoFYLJIomnqzmyVi7PILXUtHiFTa+m1lt6i5bnJBCTLMHTjDzCbJukdtX6t1m9R8900uBSo4sdt8ZH7EQbzFKSLG1leW5YbLpbz9EaG35YRB4LvZ3KHzajZDNHxavyEkpzUL8ew+qZlq19NIqOtN5BwWnZACBmGYNYVln+LzWjo\/zA17VLeb5OP3kDVsfniPQjHQQx0TbfuYJk1lvkQlvkEFngBLueIZJhsbyGajVr60LxGbCv1LKJVI1oPIVpts4v\/UdIBHmQ57IB4fgvJuuzaFVGb8rNEg5po8BDRoKXuDBcdMIcZhrJdL8mBbRElt7gGTa7eNVeb\/rNcwzOXN2zU6xl6o+IpQW1ci\/LKF2O3xaQEOdqIPK07EMPDTtfoyeF0X32nFeWcFpW5E38exGSA2N9Qys+OvMXrf5nzH1BLAwQUAAAACADyO59d4pRDFwoCAADqBAAAGAAAAHhsL3dvcmtzaGVldHMvc2hlZXQzLnhtbJ2U246bMBCGX8XiolerOOGQPZQgkUDUqBAikt2ql06YBGsBU+OE9u1rkwSxFVRVLxAz45l\/5jPYds34e5UCCPQzz4pqpqVClC8YV4cUclKNWAmFXDkynhMhXX7CVcmBJE1RnmF9PJ7inNBCc+wmtuGOzc4iowVsOKrOeU74rzlkrJ5pE+0eiOkpFSqAHbskJ9iCeC03XHq4VUloDkVFWYE4HGeaO3nxTJXfJLxRqKuOjRTJnrF35aySmTZWA0EGB6EUiHxdYAFZpoTkGD9umlrbUhV27bv6smGXLHtSwYJl32gi0pn2pKEEjuSciZjVX+DGY7UDekQQx+asRlxxOvZBGaq3zKOF2p+t4DJOZSPheO7Ot7GQAygfH27586H80PdWCzdAmzha+tvtKlq7QU\/9YqjeDaPX9a6nwhuqiP3Qjb9uP5ZgCdhS6i2lLne4+dy9SgUmfaj6QHpA8we0JgklDyj00CJYrRV6H+1VQv2LF8e0LGNkPdr40qUbarJZosCdR7G7i+LvaB29+eHcj5E+1qd\/ITZaYqNDfOs\/Nazpx+5z458Q+8iMjvLENCajZ+sPsiHt\/yMzWzJzQHcX7dzg00l8Vk\/fyGZnZOv5yRpZk3bkay\/cOSnqFggJP9GiQhkcZeV49GhpiF9P1tURrGw2ec+EYHljpvIyAq4S5PqRMXF31MFurzfnN1BLAwQUAAAACADyO59dE5KmhYcCAADHCgAADQAAAHhsL3N0eWxlcy54bWzdVk2PmzAQ\/SuI+9ZJ6KIQhRyKFKlSW620e+jViU2w5A9qzCrpr68HsyTselbaqqeCIsbzeG8+PBbZdu4i+WPDuUvOSuquTBvn2g0h3bHhinafTMu1R2pjFXV+aU+kay2nrAOSkmS1WOREUaHT3Vb3aq9clxxNr12ZriZXEh5fWZku889pEuQqw3iZXvx1p9QdY0mzUWrTdSmJ8u7nPKUIYwTY8D4ZY++2tdHXFJZpcHhBqnjyTGWZVlSKgxXAqqkS8hLcK3AcjTQ2cb52DmTv6X4HeBlW0JZRRwlt7BA7RBgekICQctYDcOy2LXWOW733i4EzON9AyWg\/XVqfwcnSy3J1n14Jw8MHORjLuJ3VGVy7reS18wQrTg08nWkJgM4Z5Q0m6MloOuTwwhgNL3vkUj7CTPysZ9rn+mYrFrARejJ9QqMZZMIC9G\/VgvaN7OqvZJNWPBv3pffV6GH9qzeOP1hei\/OwPtdT\/Jn6OD\/\/Up+MFd20bda0yZvA8JXpD5heeZVIDr2QTuhx1QjGuH7TOy\/v6MGf0pm+f5\/xmvbSPU1gmV7t75yJXhXTWw9Q1vjW1f4GM7LMp8n3sYRm\/MxZNS7t6TCYiTd81PECwmtkP1xxBOMELI4AhsXBMsA4gYXF+Z\/qWaP1BAzLbR1F1ihnjXICK4ZUw43FiXMKf8UrLYosy3Oso1UVzaDC+pbn8IurYbkBA4sDkT7Wa3y38Ql5fw6wPX1vQrBK8UnEKsV7DUi8b8AoivhuY3GAge0CNjsQPx4HZirOyTLYVSw37ATjSFFgCMxifEbzHOlODnd8f7BTkmVFEUcAi2eQZRgCpxFHsAwgBwzJsuE7+Op7RF6+U+T613X3B1BLAwQUAAAACADyO59dl4q7HMAAAAATAgAACwAAAF9yZWxzLy5yZWxznZK5bsMwDEB\/xdCeMAfQIYgzZfEWBPkBVqIP2BIFikWdv6\/apXGQCxl5PTwS3B5pQO04pLaLqRj9EFJpWtW4AUi2JY9pzpFCrtQsHjWH0kBE22NDsFosPkAuGWa3vWQWp3OkV4hc152lPdsvT0FvgK86THFCaUhLMw7wzdJ\/MvfzDDVF5UojlVsaeNPl\/nbgSdGhIlgWmkXJ06IdpX8dx\/aQ0+mvYyK0elvo+XFoVAqO3GMljHFitP41gskP7H4AUEsDBBQAAAAIAPI7n13S8jSSXgEAAD4DAAAPAAAAeGwvd29ya2Jvb2sueG1stZJva8IwEMa\/SskHWGvdhIkVOmVT0CnWCXuZtld7mD8lSXXz0y9NKesYjL3xVXLPhcvvnrvJRapTKuXJ++BM6IiUxlRj39dZCZzqO1mBsJlCKk6NDdXR15UCmusSwHDmh0Ew8jlFQaaTrtZW+f1AGsgMSmHFRjggXPR3vgm9M2pMkaH5jIi7MyAeR4Ecr5BHJCCeLuVlIRVepTCUJZmSjEVk0CYOoAxmv+SkgdzTVDvF0HRHLUhERoEtWKDSxr1w9allPIN93Ea1kc\/IDKg5NfCiZF2hODZlbBd+rw3nQ3e2Jo7Vf2yURYEZzGVWcxCm9VEBawCFLrHSxBOUQ0SSt\/U63r03HdkvlnnbnbFYPa\/UGG1CLXMHeDuYWZwseiThHyThbUlW8dNmF+83P5wZ\/sEzdKPr5pVDgQLyV1tLW93uTrZVXnM4h8P7h8Gj3ZGasZnVNmIlad6Nv1vd6RdQSwMEFAAAAAgA8jufXbts6uy6AAAAGgMAABoAAAB4bC9fcmVscy93b3JrYm9vay54bWwucmVsc8WTOQ6DMBBFr4J8AIYlSREBVRraiAtYMCxiseWZKHD7ECjAUoo0iMr6Y\/n9V4yjJ3aSGzVQ3Whyxr4bKBY1s74DUF5jL8lVGof5plSmlzxHU4GWeSsrhMDzbmD2DJFEe6aTTRr\/IaqybHJ8qPzV48A\/wPBWpqUakYWTSVMhxwLGbhsTLIfvzmThpEUsTFr4As4WCiyh4Hyh0BIKDxQinjqkzWbNVv3lwHqe3+LWvsR1aC\/J9esA1ldIPlBLAwQUAAAACADyO59dpvxKWyMBAADfBAAAEwAAAFtDb250ZW50X1R5cGVzXS54bWzNlM9OwzAMxl+l6nVqMobEAa27AFfYgRcIjbtGzT\/F3ujeHrfdJoFGxTQkuDRqbH8\/x5+S5es+Amadsx7LvCGK91Ji1YBTKEIEz5E6JKeIf9NGRlW1agNyMZ\/fySp4Ak8F9Rr5avkItdpayp463kYTfJknsJhnD2NizypzFaM1lSKOy53XXyjFgSC4csjBxkSccUIuzxL6yPeAQ93LDlIyGrK1SvSsHGfJzkqkvQUU0xJnegx1bSrQodo6LhEYEyiNDQA5K0bR2TSZeMIwfm+u5g8yU0DOXKcQkR1LcDnuaElfXUQWgkRm+ognIktffT7o3dagf8jm8b6H1A5+oByW62f82eOT\/oV9LP5JH7d\/2MdbCO1vX7l+FU4Zf+TL4V1bfQBQSwECFAMUAAAACADyO59dRsdNSJUAAADNAAAAEAAAAAAAAAAAAAAAgAEAAAAAZG9jUHJvcHMvYXBwLnhtbFBLAQIUAxQAAAAIAPI7n1339weu7gAAACsCAAARAAAAAAAAAAAAAACAAcMAAABkb2NQcm9wcy9jb3JlLnhtbFBLAQIUAxQAAAAIAPI7n12ZXJwjEAYAAJwnAAATAAAAAAAAAAAAAACAAeABAAB4bC90aGVtZS90aGVtZTEueG1sUEsBAhQDFAAAAAgA8jufXYijD93uAQAAtwQAABgAAAAAAAAAAAAAAICBIQgAAHhsL3dvcmtzaGVldHMvc2hlZXQxLnhtbFBLAQIUAxQAAAAIAPI7n10TcB1rUgIAANcGAAAYAAAAAAAAAAAAAACAgUUKAAB4bC93b3Jrc2hlZXRzL3NoZWV0Mi54bWxQSwECFAMUAAAACADyO59d4pRDFwoCAADqBAAAGAAAAAAAAAAAAAAAgIHNDAAAeGwvd29ya3NoZWV0cy9zaGVldDMueG1sUEsBAhQDFAAAAAgA8jufXROSpoWHAgAAxwoAAA0AAAAAAAAAAAAAAIABDQ8AAHhsL3N0eWxlcy54bWxQSwECFAMUAAAACADyO59dl4q7HMAAAAATAgAACwAAAAAAAAAAAAAAgAG\/EQAAX3JlbHMvLnJlbHNQSwECFAMUAAAACADyO59d0vI0kl4BAAA+AwAADwAAAAAAAAAAAAAAgAGoEgAAeGwvd29ya2Jvb2sueG1sUEsBAhQDFAAAAAgA8jufXbts6uy6AAAAGgMAABoAAAAAAAAAAAAAAIABMxQAAHhsL19yZWxzL3dvcmtib29rLnhtbC5yZWxzUEsBAhQDFAAAAAgA8jufXab8SlsjAQAA3wQAABMAAAAAAAAAAAAAAIABJRUAAFtDb250ZW50X1R5cGVzXS54bWxQSwUGAAAAAAsACwDKAgAAeRYAAAAA"};
 
 // ---- Excel files ----
 const broken = () => new UserError('This Excel file can’t be opened. Save it again in Excel and retry.');
@@ -444,6 +488,7 @@ async function readXlsx(bytes) {
     if (kind === 'date') return n > 0 && n < 2958466 ? new Date((Math.floor(n) - epoch) * 864e5).toISOString().slice(0, 10) : '#ERROR';
     return kind === 'percent' ? `${Number((n * 100).toFixed(2))}%` : n;
   };
+  const sheets = [];
   for (const s of kids(book, 'sheet')) {
     if (!['visible', null].includes(s.getAttribute('state'))) continue;
     const id = [...s.attributes].find((a) => a.localName === 'id' && a.prefix)?.value, d = await xml(target.get(id));
@@ -462,17 +507,18 @@ async function readXlsx(bytes) {
       }
       if (row.length) rows[n - 1] = Array.from(row, (v) => v ?? '');
     }
-    if (rows.length) return Array.from(rows, (r) => r ?? []);
+    if (rows.length) sheets.push({ name: s.getAttribute('name').trim(), rows: Array.from(rows, (r) => r ?? []) });
   }
+  if (sheets.length) return sheets;
   throw new UserError('This workbook has no rows.');
 }
-async function readRows(blob, filename) {
+async function readSheets(blob, filename) {
   const bytes = new Uint8Array(await blob.arrayBuffer());
   if (!bytes.length) throw new UserError('This file is empty.');
   if (/\.csv$/i.test(filename)) {
     let text;
     try { text = new TextDecoder('utf-8', { fatal: true }).decode(bytes); } catch { text = new TextDecoder('windows-1252').decode(bytes); }
-    return parseCsv(text);
+    return [{ name: 'CSV', rows: parseCsv(text) }];
   }
   if (!/\.xlsx$/i.test(filename)) throw new UserError('Use an .xlsx or .csv file. For an older .xls file, choose Save As in Excel and pick .xlsx.');
   try { return await readXlsx(bytes); } catch (e) { throw e instanceof UserError ? e : broken(); }
@@ -513,7 +559,7 @@ function bankFile(batch, payments, layout) {
   const strings = [];
   const ref = (c, r) => (c >= 26 ? String.fromCharCode(64 + Math.floor(c / 26)) : '') + String.fromCharCode(65 + (c % 26)) + (r + 1);
   const data = rows.map((cells, r) => `<row r="${r + 1}">${cells.map(([v, s], c) => (v === '' ? '' : s === 3 ? `<c r="${ref(c, r)}" s="3"><v>${v}</v></c>` : `<c r="${ref(c, r)}" s="${s}" t="s"><v>${strings.push(v) - 1}</v></c>`)).join('')}</row>`).join('');
-  const cols = layout.columns.map((c, i) => `<col min="${i + 1}" max="${i + 1}" width="${/name|doctor/.test(c.field) ? 34 : 20}" customWidth="1"/>`).join('');
+  const cols = layout.columns.map((c, i) => `<col min="${i + 1}" max="${i + 1}" width="${/name|doctor|bank/.test(c.field) ? 34 : 20}" customWidth="1"/>`).join('');
   const head = '<?xml version="1.0" encoding="UTF-8" standalone="yes"?>\n', main = 'xmlns="http://schemas.openxmlformats.org/spreadsheetml/2006/main"';
   const rel = 'http://schemas.openxmlformats.org/officeDocument/2006/relationships', pkg = 'http://schemas.openxmlformats.org/package/2006', ct = 'application/vnd.openxmlformats-officedocument.spreadsheetml';
   const font = (x) => `<font>${x}<name val="Calibri"/></font>`, xf = (n, f) => `<xf numFmtId="${n}" fontId="${f}" fillId="0" borderId="0" xfId="0" applyNumberFormat="1" applyFont="1"/>`;
@@ -557,7 +603,7 @@ function doctorInput(b) {
   if (rate !== '' && rate_bp === null) throw new UserError('Enter the tax rate as a percentage, such as 10.');
   const account_no = String(b.account_no ?? '').replace(/[\s-]/g, '');
   if (!/^\d{0,30}$/.test(account_no)) throw new UserError('The account number can only contain digits.');
-  return { name, name_key, tin: text(b.tin, 'TIN', 30), rate_bp, account_no, account_name: text(b.account_name, 'Account name') };
+  return { name, name_key, tin: text(b.tin, 'TIN', 30), rate_bp, account_no, account_name: text(b.account_name, 'Account name'), bank: text(b.bank, 'Bank') };
 }
 function saveDoctor(s, b, id) {
   const d = doctorInput(b);
@@ -574,7 +620,7 @@ function touchOpen(s, id) {
 }
 function importDoctors(s, rows) {
   const m = matchColumns(rows, DOCTOR_FIELDS), r = { added: 0, updated: 0, existing: 0, problems: [] };
-  if (m.missing.length) throw new UserError('No Doctor column was found. Use the headings Doctor, TIN, Tax Rate, Account Number and Account Name.');
+  if (m.missing.length) throw new UserError('No Doctor column was found. Use the headings Doctor, TIN, Tax Rate, Account Number, Account Name and Destination Bank.');
   for (let i = m.headerRow + 1; i < rows.length; i++) {
     const v = Object.fromEntries(Object.entries(m.map).map(([k, c]) => [k, rows[i][c] ?? '']));
     if (!v.name) continue;
@@ -584,7 +630,7 @@ function importDoctors(s, rows) {
       const d = doctorInput(v), old = s.doctors.find((x) => x.name_key === d.name_key);
       if (!old) { saveDoctor(s, v); r.added++; continue; }
       // Fill in only what is missing, so a list can never replace a bank account already on file.
-      const fill = Object.fromEntries(['tin', 'rate_bp', 'account_no', 'account_name'].filter((k) => (old[k] == null || old[k] === '') && d[k] != null && d[k] !== '').map((k) => [k, d[k]]));
+      const fill = Object.fromEntries(['tin', 'rate_bp', 'account_no', 'account_name', 'bank'].filter((k) => (k !== 'bank' || !old.account_no || old.account_no === d.account_no) && (old[k] == null || old[k] === '') && d[k] != null && d[k] !== '').map((k) => [k, d[k]]));
       if (!Object.keys(fill).length) { r.existing++; continue; }
       Object.assign(old, fill); r.updated++;
       log(s, 'doctor changed', null, old.name, old.id);
@@ -609,11 +655,13 @@ function details(s, b) {
   if (frozen) for (const p of s.payments) if (p.batch_id === b.id) pay.set(p.doctor_id, p);
   const apvs = s.apvs.filter((a) => a.batch_id === b.id).map((a) => {
     const d = s.doctors.find((x) => x.id === a.doctor_id);
-    if (!pay.has(d.id)) pay.set(d.id, { doctor_id: d.id, doctor: d.name, tin: d.tin, account_no: d.account_no, account_name: d.account_name || withoutTitle(d.name), rate_bp: d.rate_bp, gross: 0, tax: 0, deductions: 0, net: 0 });
-    const p = pay.get(d.id), c = p.rate_bp == null ? { tax: null, net: null } : compute(a.gross, p.rate_bp, a.deductions);
+    if (!pay.has(d.id)) pay.set(d.id, { doctor_id: d.id, doctor: d.name, tin: d.tin, account_no: d.account_no, account_name: d.account_name || withoutTitle(d.name), bank: d.bank ?? '', needs_rate: false, rate_bp: d.rate_bp, gross: 0, tax: 0, deductions: 0, net: 0 });
+    const p = pay.get(d.id), rate = a.taxed ? 0 : p.rate_bp; // some amounts are already after tax
+    if (!a.taxed) p.needs_rate = true;
+    const c = rate == null ? { tax: null, net: null } : compute(a.gross, rate, a.deductions);
     if (!frozen) {
       p.gross += a.gross; p.deductions += a.deductions;
-      if (c.tax == null) p.tax = p.net = null; else { p.tax += c.tax; p.net += c.net; }
+      if (c.tax == null || p.tax == null) p.tax = p.net = null; else { p.tax += c.tax; p.net += c.net; }
     }
     return { ...a, ...c, doctor: p.doctor, rate_bp: p.rate_bp };
   }).sort((x, y) => x.doctor.localeCompare(y.doctor) || x.apv_date.localeCompare(y.apv_date) || x.apv_no.localeCompare(y.apv_no));
@@ -621,15 +669,18 @@ function details(s, b) {
   for (const p of payments) {
     for (const k of Object.keys(totals)) totals[k] = totals[k] == null || p[k] == null ? null : totals[k] + p[k];
     const say = (problem) => !frozen && problems.push({ doctor_id: p.doctor_id, doctor: p.doctor, problem });
-    if (p.rate_bp == null) say('No tax rate');
+    if (p.needs_rate && p.rate_bp == null) say('No tax rate');
     if (!p.account_no) say('No bank account number');
+    if (!p.bank) say('No bank');
     if (p.net != null && p.net <= 0) say('Nothing left to pay after deductions');
   }
   const events = s.events.filter((e) => e.batch_id === b.id).reverse().map((e) => ({ ...e, user: PEOPLE.find((p) => p.id === e.user_id).name }));
   return { ...b, apvs, payments, problems, totals, events, can_approve: b.status === 'generated' && me.role !== 'preparer' && !contributed(s, b) };
 }
-function review(s, rows, columns) {
-  const m = matchColumns(rows, APV_FIELDS, columns), items = m.missing.length ? [] : parseApvs(rows, m), seen = new Map();
+function review(s, sheets, columns) {
+  const { rows } = sheets[0], sum = sheets.length > 1 ? parseSummary(sheets) : null, m = matchColumns(rows, APV_FIELDS, columns);
+  if (sum) m.missing = [];
+  const items = sum?.items ?? (m.missing.length ? [] : parseApvs(rows, m)), seen = new Map();
   for (const it of items) {
     const d = s.doctors.find((x) => x.name_key === nameKey(it.doctor));
     if (!d) { if (it.doctor) { it.problems.push('Doctor isn’t in the list'); it.unknown = true; it.doctor = withoutRole(it.doctor); } continue; }
@@ -640,7 +691,7 @@ function review(s, rows, columns) {
     else if (seen.has(key)) it.problems.push(`Same APV as row ${seen.get(key)}`);
     else seen.set(key, it.row);
   }
-  return { ...m, items, report_total: reportTotal(rows, m), fields: Object.entries(APV_FIELDS).map(([key, f]) => ({ key, label: f.label, required: !!f.required })) };
+  return { ...m, items, tabs: sum?.tabs ?? null, skipped: sum?.skipped ?? [], report_total: sum ? sum.report_total : reportTotal(rows, m), fields: Object.entries(APV_FIELDS).map(([key, f]) => ({ key, label: f.label, required: !!f.required })) };
 }
 
 /** Each call works on its own copy of the data, saved only if nothing went wrong. */
@@ -648,8 +699,8 @@ async function call(method, path, body) {
   const [route, search = ''] = path.split('?'), query = new URLSearchParams(search);
   if (route === '/session') return { user: me, setup: false };
   if (route === '/users') return [];
-  const rows = body instanceof Blob ? await readRows(body, query.get('filename') ?? '') : null;
-  const b = body ? (rows ? body : JSON.parse(JSON.stringify(body))) : {}, s = load();
+  const sheets = body instanceof Blob ? await readSheets(body, query.get('filename') ?? '') : null;
+  const b = body ? (sheets ? body : JSON.parse(JSON.stringify(body))) : {}, s = load();
   const prepare = () => { if (me.role === 'approver') throw new UserError('An approver can’t do this. Switch to the preparer.'); };
   const same = (batch) => { if (b.revision !== batch.revision) throw new UserError('This batch changed while you were viewing it. Check it again.'); };
   const [, kind, id, action] = route.split('/');
@@ -673,12 +724,13 @@ async function call(method, path, body) {
       x.revision++; return {};
     }
     prepare();
-    if (route === '/import/preview') return review(s, rows, JSON.parse(query.get('columns') || '{}'));
+    if (route === '/import/preview') return review(s, sheets, JSON.parse(query.get('columns') || '{}'));
     if (route === '/import') {
-      const department = text(query.get('department'), 'Department', 80, true), ready = review(s, rows, JSON.parse(query.get('columns') || '{}')).items.filter((i) => !i.problems.length);
+      const department = text(query.get('department'), 'Department', 80), r = review(s, sheets, JSON.parse(query.get('columns') || '{}')), ready = r.items.filter((i) => !i.problems.length);
+      if (!r.tabs && !department) throw new UserError('Department is required.');
       if (!ready.length) throw new UserError('No rows are ready to import.');
       if (String(ready.length) !== query.get('expected')) throw new UserError('Some rows changed since you reviewed them. Review the file again.');
-      const dept = s.departments.find((d) => d.toLowerCase() === department.toLowerCase()) ?? (s.departments.push(department), department);
+      const dept = (n) => s.departments.find((d) => d.toLowerCase() === n.toLowerCase()) ?? (s.departments.push(n), n);
       let x;
       if (query.get('batch')) x = findBatch(s, query.get('batch'), OPEN);
       else {
@@ -686,15 +738,15 @@ async function call(method, path, body) {
         x = { id: s.batchNo, code: `PF-${new Date().getFullYear()}-${String(s.batchNo).padStart(4, '0')}`, status: 'draft', pay_date: '', return_reason: '', layout: null, revision: 0, created_at: now() };
         s.batches.push(x); log(s, 'created', x.id);
       }
-      for (const i of ready) s.apvs.push({ id: s.next++, batch_id: x.id, department: dept, doctor_id: i.doctor_id, apv_no: i.apv_no, apv_date: i.apv_date, particulars: i.particulars, gross: i.gross, deductions: i.deductions });
-      log(s, 'imported', x.id, `${ready.length} from ${dept} (${query.get('filename')})`); x.revision++;
+      for (const i of ready) s.apvs.push({ id: s.next++, batch_id: x.id, department: dept(i.department ?? department), taxed: i.taxed ?? 0, doctor_id: i.doctor_id, apv_no: i.apv_no, apv_date: i.apv_date, particulars: i.particulars, gross: i.gross, deductions: i.deductions });
+      log(s, 'imported', x.id, `${ready.length} from ${r.tabs ? `${new Set(ready.map((i) => i.department)).size} departments` : department} (${query.get('filename')})`); x.revision++;
       return { batch: x.id, imported: ready.length };
     }
     if (route === '/doctors/names') {
       const names = b.names.filter((n) => { const d = doctorInput({ name: n }); if (s.doctors.some((x) => x.name_key === d.name_key)) return false; saveDoctor(s, { name: n }); return true; });
       return { added: names.length };
     }
-    if (route === '/doctors/import') return importDoctors(s, rows);
+    if (route === '/doctors/import') return importDoctors(s, sheets[0].rows);
     if (kind === 'doctors') { saveDoctor(s, b, id ? +id : undefined); return {}; }
     if (kind === 'apvs') {
       const a = s.apvs.find((x) => x.id === +id);
@@ -719,6 +771,7 @@ async function call(method, path, body) {
       const d = details(s, x);
       if (!d.payments.length) throw new UserError('Import at least one APV first.');
       if (d.problems.length) throw new UserError(`${d.problems[0].doctor}: ${d.problems[0].problem.toLowerCase()}. Fix every problem before generating.`);
+      if (!(s.layout ?? DEFAULT_LAYOUT).columns.some((c) => c.field === 'bank') && d.payments.some((p) => !/security bank/i.test(p.bank))) throw new UserError('Some doctors are paid through other banks, but the bank file has no Destination bank column. An administrator can add it in Settings.');
       s.payments = [...s.payments.filter((p) => p.batch_id !== x.id), ...d.payments.map((p) => ({ ...p, batch_id: x.id }))];
       Object.assign(x, { status: 'generated', pay_date: date, return_reason: '', layout: s.layout ?? DEFAULT_LAYOUT }); x.revision++;
       log(s, 'generated', x.id, `Net ${(d.totals.net / 100).toFixed(2)}`); return {};
@@ -758,7 +811,7 @@ window.qaLocal = {
   call, download, people: PEOPLE,
   be: (id) => { me = PEOPLE.find((p) => p.id === +id); },
   reset: () => { memory = null; try { localStorage.removeItem(KEY); } catch { /* nothing saved */ } },
-  samples: [['Cash PF', 'apv-cash-pf.csv'], ['Radiology', 'apv-radiology.csv'], ['Surgery', 'apv-surgery.csv']].map(([dept, name]) => ({ dept, file: () => new File([SAMPLES[name]], name) })),
+  samples: [['Monthly summary', 'pf-summary.xlsx'], ['Cash PF', 'apv-cash-pf.csv'], ['Radiology', 'apv-radiology.csv'], ['Surgery', 'apv-surgery.csv']].map(([dept, name]) => ({ dept, file: () => new File([name.endsWith('.xlsx') ? Uint8Array.from(atob(SAMPLES[name]), (c) => c.charCodeAt(0)) : SAMPLES[name]], name) })),
 };
 }
 </script>
@@ -906,19 +959,20 @@ const STATUS = { draft: ['Draft', ''], returned: ['Returned', 'red'], generated:
 const badge = (s) => html`<span class="badge ${STATUS[s][1]}">${STATUS[s][0]}</span>`;
 const empty = (title, text, action) => html`<div class="panel empty"><h2>${title}</h2><p>${text}</p>${action}</div>`;
 const importBtn = () => canPrepare() && html`<a class="btn primary" href="#import">Import APV</a>`;
-const summary = (t) => html`<dl class="panel sum">${[['Gross PF', t.gross], ['Withholding tax', t.tax], ['Other deductions', t.deductions], ['Net to pay', t.net]].map(([k, v]) => html`<div><dt>${k}</dt><dd>${v == null ? '–' : `₱${money(v)}`}</dd></div>`)}</dl>`;
+const summary = (t) => html`<dl class="panel sum">${[['PF amount', t.gross], ['Withholding tax', t.tax], ['Other deductions', t.deductions], ['Net to pay', t.net]].map(([k, v]) => html`<div><dt>${k}</dt><dd>${v == null ? '–' : `₱${money(v)}`}</dd></div>`)}</dl>`;
 const history = (events) => html`<section class="panel"><header><h2>History</h2></header><ul class="log">${events.map((e) => html`<li><span>${e.action[0].toUpperCase() + e.action.slice(1)} by ${e.user}${e.detail && html` <span class="dim">· ${e.detail}</span>`}</span><span class="dim nowrap">${when(e.at)}</span></li>`)}</ul></section>`;
 const paymentTable = (b) => html`<section class="panel"><header><h2>Payments</h2><span class="dim">${plural(b.payments.length, 'doctor')}</span></header><div class="scroll"><table>
-  <thead><tr><th>Doctor<th>Account number<th>Account name<th class="num">Gross PF<th class="num">Tax<th class="num">Deductions<th class="num">Net</tr></thead>
-  <tbody>${b.payments.map((p) => html`<tr><td>${p.doctor}<td class="nowrap">${p.account_no || html`<span class="badge red">Missing</span>`}<td>${p.account_name}<td class="num">${money(p.gross)}<td class="num">${money(p.tax)}<td class="num">${money(p.deductions)}<td class="num">${money(p.net)}</tr>`)}</tbody>
-  <tfoot><tr><td colspan="3">Total<td class="num">${money(b.totals.gross)}<td class="num">${money(b.totals.tax)}<td class="num">${money(b.totals.deductions)}<td class="num">${money(b.totals.net)}</tr></tfoot></table></div></section>`;
+  <thead><tr><th>Doctor<th>Account number<th>Bank<th>Account name<th class="num">PF amount<th class="num">Tax<th class="num">Deductions<th class="num">Net</tr></thead>
+  <tbody>${b.payments.map((p) => html`<tr><td>${p.doctor}<td class="nowrap">${p.account_no || html`<span class="badge red">Missing</span>`}<td>${p.bank || html`<span class="badge red">Missing</span>`}<td>${p.account_name}<td class="num">${money(p.gross)}<td class="num">${money(p.tax)}<td class="num">${money(p.deductions)}<td class="num">${money(p.net)}</tr>`)}</tbody>
+  <tfoot><tr><td colspan="4">Total<td class="num">${money(b.totals.gross)}<td class="num">${money(b.totals.tax)}<td class="num">${money(b.totals.deductions)}<td class="num">${money(b.totals.net)}</tr></tfoot></table></div></section>`;
 
 /** Every patient, grouped under the doctor being paid. */
 function apvTable(b, edit) {
   const groups = b.payments.map((p) => ({ p, apvs: b.apvs.filter((a) => a.doctor_id === p.doctor_id) }));
-  return html`<div class="scroll"><table><thead><tr><th>Patient<th>APV number<th>Date<th>Department<th class="num">Gross PF<th class="num">Rate<th class="num">Tax<th class="num">Deductions<th class="num">Net${edit && html`<th><span class="dim">Remove</span>`}</tr></thead>
-    ${groups.map(({ p, apvs }) => html`<tbody><tr class="grp"><th scope="rowgroup" colspan="4">${p.doctor} <span class="dim">${plural(new Set(apvs.map((a) => a.particulars || a.apv_no)).size, 'patient')}</span></th><td class="num">${money(p.gross)}<td class="num">${pct(p.rate_bp)}<td class="num">${money(p.tax)}<td class="num">${money(p.deductions)}<td class="num">${money(p.net)}${edit && html`<td>`}</tr>
-      ${apvs.map((a) => html`<tr><td>${a.particulars || '–'}<td class="nowrap">${a.apv_no}<td class="nowrap">${day(a.apv_date)}<td>${a.department}<td class="num">${money(a.gross)}<td class="num">${pct(a.rate_bp)}<td class="num">${money(a.tax)}<td class="num">${edit ? html`<input class="num" inputmode="decimal" data-ded="${a.id}" value="${money(a.deductions)}" aria-label="Deductions for APV ${a.apv_no}, ${p.doctor}">` : money(a.deductions)}<td class="num">${money(a.net)}${edit && html`<td><button class="plain danger" data-rm="${a.id}" data-no="${a.apv_no}" aria-label="Remove APV ${a.apv_no}, ${p.doctor}">Remove</button>`}</tr>`)}</tbody>`)}</table></div>`;
+  const patients = groups.some((g) => g.apvs.some((a) => a.particulars)); // a monthly summary names none
+  return html`<div class="scroll"><table><thead><tr>${patients && html`<th>Patient`}<th>APV number<th>Date<th>Department<th class="num">PF amount<th class="num">Rate<th class="num">Tax<th class="num">Deductions<th class="num">Net${edit && html`<th><span class="dim">Remove</span>`}</tr></thead>
+    ${groups.map(({ p, apvs }) => html`<tbody><tr class="grp"><th scope="rowgroup" colspan="${patients ? 4 : 3}">${p.doctor} <span class="dim">${apvs.some((a) => a.particulars) ? plural(new Set(apvs.map((a) => a.particulars || a.apv_no)).size, 'patient') : plural(apvs.length, 'line')}</span></th><td class="num">${money(p.gross)}<td class="num">${apvs.every((a) => a.taxed) ? '' : pct(p.rate_bp)}<td class="num">${money(p.tax)}<td class="num">${money(p.deductions)}<td class="num">${money(p.net)}${edit && html`<td>`}</tr>
+      ${apvs.map((a) => html`<tr>${patients && html`<td>${a.particulars || '–'}`}<td class="nowrap">${a.apv_no}<td class="nowrap">${day(a.apv_date)}<td>${a.department}<td class="num">${money(a.gross)}<td class="num">${a.taxed ? 'After tax' : pct(a.rate_bp)}<td class="num">${money(a.tax)}<td class="num">${edit ? html`<input class="num" inputmode="decimal" data-ded="${a.id}" value="${money(a.deductions)}" aria-label="Deductions for APV ${a.apv_no}, ${p.doctor}">` : money(a.deductions)}<td class="num">${money(a.net)}${edit && html`<td><button class="plain danger" data-rm="${a.id}" data-no="${a.apv_no}" aria-label="Remove APV ${a.apv_no}, ${p.doctor}">Remove</button>`}</tr>`)}</tbody>`)}</table></div>`;
 }
 
 /** Load the batch in the address, or the most relevant one for this step. */
@@ -961,7 +1015,7 @@ const pages = {
     const open = list.filter((b) => ['draft', 'returned'].includes(b.status));
     return () => {
       page('Import APV', html`<section class="panel pad"><div class="fields">
-          <label class="f">Department<input id="dept" list="depts" maxlength="80" autocomplete="off"><small>For example, Radiology</small></label><datalist id="depts">${depts.map((d) => html`<option value="${d}">`)}</datalist>
+          <label class="f">Department<input id="dept" list="depts" maxlength="80" autocomplete="off"><small>Not needed for a monthly summary file</small></label><datalist id="depts">${depts.map((d) => html`<option value="${d}">`)}</datalist>
           <label class="f">Add to<select id="batch"><option value="">New batch</option>${open.map((b) => html`<option value="${b.id}" ${b.id === +id && 'selected'}>${b.code} (${plural(b.apvs, 'APV')})</option>`)}</select><small>One batch can hold several departments</small></label></div>
         <label class="drop"><input type="file" accept=".xlsx,.csv">${icon('import')}<b id="fname">Choose or drop the APV file</b><span class="dim">Excel (.xlsx) or CSV, up to 5 MB</span></label>
         ${local && html`<div class="row"><span class="dim">No file yet? Try a sample:</span>${local.samples.map((x, i) => html`<button data-sample="${i}">${x.dept}</button>`)}</div>`}</section>
@@ -988,21 +1042,24 @@ const pages = {
         const ready = r.items.filter((i) => !i.problems.length), bad = r.items.length - ready.length;
         const names = [...new Set(r.items.filter((i) => i.unknown).map((i) => i.doctor))], read = r.items.reduce((s, i) => s + (i.billed ?? 0), 0);
         $('#preview').innerHTML = html`
-          <details class="panel" ${r.missing.length > 0 && 'open'}><summary>Match columns</summary><div class="pad"><div class="fields">${r.fields.map((f) => html`<label class="f">${f.label}${f.required && ' (required)'}<select data-col="${f.key}"><option value="">Not in this file</option>${r.headings.map((h, i) => h && html`<option value="${i}" ${r.map[f.key] === i && 'selected'}>${h}</option>`)}</select></label>`)}</div></div></details>
+          ${r.tabs ? html`<div class="note"><b>Monthly PF summary with ${plural(r.tabs.length, 'department')}</b><span>Amounts are already after tax, so no tax will be deducted. Don’t also import the detailed reports for the same month, or doctors will be paid twice.</span></div>
+            ${r.skipped.length ? html`<div class="note"><b>${plural(r.skipped.length, 'tab')} not read</b><span>${r.skipped.join(', ')}. Each needs the headings Payment to, Amount and Remarks.</span></div>` : ''}
+            <details class="panel"><summary>Departments</summary><div class="scroll"><table><thead><tr><th>Department<th class="num">Lines<th class="num">Sum of lines<th class="num">Total in file<th class="num">Difference</tr></thead><tbody>${r.tabs.map((t) => html`<tr><td>${t.name}<td class="num">${t.lines}<td class="num">${money(t.sum)}<td class="num">${money(t.total)}<td class="num">${t.total == null ? '–' : money(t.sum - t.total)}</tr>`)}</tbody></table></div></details>` : ''}
+          <details class="panel" ${r.tabs && 'hidden'} ${r.missing.length > 0 && 'open'}><summary>Match columns</summary><div class="pad"><div class="fields">${r.fields.map((f) => html`<label class="f">${f.label}${f.required && ' (required)'}<select data-col="${f.key}"><option value="">Not in this file</option>${r.headings.map((h, i) => h && html`<option value="${i}" ${r.map[f.key] === i && 'selected'}>${h}</option>`)}</select></label>`)}</div></div></details>
           ${r.missing.length ? html`<div class="note red">Choose the column for: ${r.missing.join(', ')}.</div>`
           : !r.items.length ? empty('No APVs found', 'This file has headings but no APV rows under them. Check the column matches or choose another file.')
-          : html`${names.length > 0 && html`<div class="note"><b>${plural(names.length, 'doctor')} not in your list yet</b><span>Add them now, then fill in their tax rates and bank accounts before generating the file.</span><div><button id="addall">Add ${plural(names.length, 'Doctor')}</button></div></div>`}
-            ${r.report_total != null && (r.report_total === read ? html`<div class="note green">All rows add up to the report’s total of ₱${money(read)}.</div>` : html`<div class="note red">The rows add up to ₱${money(read)}, but the report’s total is ₱${money(r.report_total)}. Check the file before importing.</div>`)}
+          : html`${names.length > 0 && html`<div class="note"><b>${plural(names.length, 'doctor')} not in your list yet</b><span>Add them now, then fill in their bank accounts${r.tabs ? '' : ' and tax rates'} before generating the file.</span><div><button id="addall">Add ${plural(names.length, 'Doctor')}</button></div></div>`}
+            ${r.report_total != null && (r.report_total !== read && Math.abs(r.report_total - read) < 100 ? html`<div class="note">The rows add up to ₱${money(read)}. The file’s total is ₱${money(r.report_total)}, a difference of ${money(Math.abs(read - r.report_total))}, usually from rounding.</div>` : r.report_total === read ? html`<div class="note green">All rows add up to the report’s total of ₱${money(read)}.</div>` : html`<div class="note red">The rows add up to ₱${money(read)}, but the report’s total is ₱${money(r.report_total)}. Check the file before importing.</div>`)}
             <section class="panel"><header><h2>${ready.length} of ${plural(r.items.length, 'row')} ready</h2><button class="primary" id="go" ${!ready.length && 'disabled'}>Import ${plural(ready.length, 'APV')}</button></header>
             ${bad > 0 && html`<p class="pad dim">Rows with a problem won’t be imported. Fix them and import the file again; rows already imported are skipped.</p>`}
-            <div class="scroll"><table><thead><tr><th>Row<th>APV number<th>Date<th>Doctor<th>Patient<th class="num">PF to pay<th class="num">Deductions<th>Status</tr></thead><tbody>${r.items.map((i) => html`<tr><td>${i.row}<td class="nowrap">${i.apv_no || '–'}<td class="nowrap">${day(i.apv_date)}<td>${i.doctor || '–'}<td>${i.particulars || '–'}<td class="num">${money(i.gross)}<td class="num">${money(i.deductions)}<td><div class="row">${i.problems.length ? i.problems.map((p) => html`<span class="badge red">${p}</span>`) : html`<span class="badge green">Ready</span>`}${i.paid > 0 && !i.problems.length && html`<span class="badge">Less ${money(i.paid)} already paid</span>`}${i.unknown && html`<button data-add="${i.doctor}" aria-label="Add ${i.doctor}">Add Doctor</button>`}</div></tr>`)}</tbody>
+            <div class="scroll"><table><thead><tr><th>Row<th>APV number<th>Date<th>Doctor<th>${r.tabs ? 'Department' : 'Patient'}<th class="num">PF to pay<th class="num">Deductions<th>Status</tr></thead><tbody>${r.items.map((i) => html`<tr><td>${i.row}<td class="nowrap">${i.apv_no || '–'}<td class="nowrap">${day(i.apv_date)}<td>${i.doctor || '–'}<td>${i.particulars || i.department || '–'}<td class="num">${money(i.gross)}<td class="num">${money(i.deductions)}<td><div class="row">${i.problems.length ? i.problems.map((p) => html`<span class="badge red">${p}</span>`) : html`<span class="badge green">Ready</span>`}${i.paid > 0 && !i.problems.length && html`<span class="badge">Less ${money(i.paid)} already paid</span>`}${i.unknown && html`<button data-add="${i.doctor}" aria-label="Add ${i.doctor}">Add Doctor</button>`}</div></tr>`)}</tbody>
             <tfoot><tr><td colspan="5">Ready to import<td class="num">${money(ready.reduce((s, i) => s + i.gross, 0))}<td class="num">${money(ready.reduce((s, i) => s + i.deductions, 0))}<td></tr></tfoot></table></div></section>`}`;
         $$('[data-col]').forEach((s) => { s.onchange = () => { columns = Object.fromEntries($$('[data-col]').map((x) => [x.dataset.col, x.value === '' ? null : +x.value])); load(); }; });
         $$('[data-add]').forEach((b) => { b.onclick = () => doctorSheet({ name: b.dataset.add }); });
         act($('#addall'), async () => { const x = await api('POST', '/doctors/names', { names }); toast(`${plural(x.added, 'doctor')} added`); await load(); });
         act($('#go'), async () => {
           const department = $('#dept').value.trim();
-          if (!department) { $('#dept').focus(); throw new Error('Enter the department first.'); }
+          if (!department && !r.tabs) { $('#dept').focus(); throw new Error('Enter the department first.'); }
           const res = await api('POST', `/import?${q({ filename: file.name, columns: JSON.stringify(columns), department, batch: $('#batch').value, expected: ready.length })}`, file);
           toast(`${plural(res.imported, 'APV')} imported and computed`);
           location.hash = `#compute-${res.batch}`;
@@ -1018,7 +1075,7 @@ const pages = {
     return () => {
       page('Auto Compute', html`<div class="row between"><div class="row"><h2>${b.code}</h2>${badge(b.status)}</div>${edit && html`<div class="row"><button class="plain danger" id="del">Delete Batch</button><a class="btn" href="#import-${b.id}">Add Another Department</a></div>`}</div>
         ${returnedNote(b)}${problemsNote(b)}${summary(b.totals)}
-        <section class="panel"><header><h2>Doctors and patients</h2><span class="dim">Net = gross PF − tax − deductions</span></header>${b.apvs.length ? apvTable(b, edit) : html`<p class="pad dim">This batch has no APVs left.</p>`}</section>${history(b.events)}`,
+        <section class="panel"><header><h2>Doctors and patients</h2><span class="dim">Net = PF amount − tax − deductions</span></header>${b.apvs.length ? apvTable(b, edit) : html`<p class="pad dim">This batch has no APVs left.</p>`}</section>${history(b.events)}`,
       html`${picker}${b.apvs.length > 0 && html`<a class="btn primary" href="#excel-${b.id}">Continue to SB Excel</a>`}`);
       bindFixes();
       $$('[data-ded]').forEach((i) => { i.onchange = async () => {
@@ -1074,9 +1131,9 @@ const pages = {
   async doctors() {
     const list = await api('GET', '/doctors');
     return () => {
-      page('Doctors', list.length ? html`<label class="f">Search<input type="search" id="find" placeholder="Name, TIN or account number"></label><section class="panel"><div class="scroll"><table><thead><tr><th>Doctor<th>TIN<th class="num">Tax rate<th>Account number<th>Account name${canPrepare() && html`<th><span class="dim">Edit</span>`}</tr></thead>
-        <tbody>${list.map((d) => html`<tr data-s="${`${d.name} ${d.tin} ${d.account_no}`.toLowerCase()}"><td>${d.name}<td class="nowrap">${d.tin || '–'}<td class="num">${d.rate_bp == null ? html`<span class="badge red">Missing</span>` : pct(d.rate_bp)}<td>${d.account_no || html`<span class="badge red">Missing</span>`}<td>${d.account_name || '–'}${canPrepare() && html`<td><button data-ed="${d.id}" aria-label="Edit ${d.name}">Edit</button>`}</tr>`)}</tbody></table></div><p class="pad dim" id="none" hidden>No doctors match your search.</p></section>`
-        : empty('No doctors yet', 'Import a list with the headings Doctor, TIN, Tax Rate, Account Number and Account Name, or add doctors one at a time.'),
+      page('Doctors', list.length ? html`<label class="f">Search<input type="search" id="find" placeholder="Name, TIN or account number"></label><section class="panel"><div class="scroll"><table><thead><tr><th>Doctor<th>TIN<th class="num">Tax rate<th>Account number<th>Bank<th>Account name${canPrepare() && html`<th><span class="dim">Edit</span>`}</tr></thead>
+        <tbody>${list.map((d) => html`<tr data-s="${`${d.name} ${d.tin} ${d.account_no}`.toLowerCase()}"><td>${d.name}<td class="nowrap">${d.tin || '–'}<td class="num">${d.rate_bp == null ? html`<span class="badge red">Missing</span>` : pct(d.rate_bp)}<td>${d.account_no || html`<span class="badge red">Missing</span>`}<td>${d.bank || html`<span class="badge red">Missing</span>`}<td>${d.account_name || '–'}${canPrepare() && html`<td><button data-ed="${d.id}" aria-label="Edit ${d.name}">Edit</button>`}</tr>`)}</tbody></table></div><p class="pad dim" id="none" hidden>No doctors match your search.</p></section>`
+        : empty('No doctors yet', 'Import a list with the headings Doctor, TIN, Tax Rate, Account Number, Account Name and Destination Bank, or add doctors one at a time.'),
       canPrepare() && html`<button id="imp">Import List</button><input type="file" id="impf" accept=".xlsx,.csv" hidden><button class="primary" id="add">Add Doctor</button>`);
       const find = $('#find');
       if (find) find.oninput = () => { const s = find.value.trim().toLowerCase(); let n = 0; $$('[data-s]').forEach((r) => { r.hidden = !r.dataset.s.includes(s); n += !r.hidden; }); $('#none').hidden = n > 0; };
@@ -1125,11 +1182,14 @@ const pages = {
   },
 };
 
+const BANKS = ['SECURITY BANK CORPORATION', 'BANK OF THE PHILIPPINE ISLANDS', 'BDO UNIBANK, INC.', 'METROPOLITAN BANK AND TRUST COMPANY', 'CHINA BANKING CORPORATION', 'LAND BANK OF THE PHILIPPINES',
+  'RIZAL COMMERCIAL BANKING CORPORATION', 'UNION BANK OF THE PHILIPPINES', 'PHILIPPINE NATIONAL BANK', 'PHILIPPINE SAVINGS BANK', 'BANK OF COMMERCE', 'EAST WEST BANKING CORPORATION', 'ASIA UNITED BANK CORPORATION',
+  'GOTYME BANK CORPORATION', 'MARIBANK PHILIPPINES INC. (A RURAL BANK)', 'GLOBE XCHANGE, INC. (GCASH)'];
 let reloadPreview = () => null;
 function doctorSheet(d) {
   sheet({ title: d.id ? 'Edit Doctor' : 'Add Doctor', action: 'Save', body: html`<label class="f">Name<input name="name" value="${d.name}" maxlength="120" required></label>
     <div class="fields"><label class="f">TIN<input name="tin" value="${d.tin}" maxlength="30"></label><label class="f">Tax rate (%)<input name="rate" inputmode="decimal" value="${d.rate_bp == null ? '' : d.rate_bp / 100}"></label></div>
-    <label class="f">Security Bank account number<input name="account_no" inputmode="numeric" autocomplete="off" value="${d.account_no}"></label><label class="f">Account name<input name="account_name" value="${d.account_name}" maxlength="120"><small>Leave blank to use the doctor’s name</small></label>`,
+    <label class="f">Bank<input name="bank" list="banks" maxlength="120" value="${d.bank}"></label><datalist id="banks">${BANKS.map((b) => html`<option value="${b}">`)}</datalist><label class="f">Account number<input name="account_no" inputmode="numeric" autocomplete="off" value="${d.account_no}"></label><label class="f">Account name<input name="account_name" value="${d.account_name}" maxlength="120"><small>Leave blank to use the doctor’s name</small></label>`,
   submit: async (v) => { await api(d.id ? 'PUT' : 'POST', `/doctors${d.id ? `/${d.id}` : ''}`, v); toast('Doctor saved'); if ($('#preview')) reloadPreview(); else route(true); } });
 }
 

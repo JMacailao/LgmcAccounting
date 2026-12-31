@@ -38,19 +38,22 @@ function batch_details(array $batch, array $user): array
     if ($frozen) $pay = array_column(rows('SELECT * FROM payments WHERE batch_id=?', $id), null, 'doctor_id');
     else foreach (rows('SELECT * FROM doctors WHERE id IN (SELECT doctor_id FROM apvs WHERE batch_id=?)', $id) as $d) {
         $pay[$d['id']] = ['doctor_id' => $d['id'], 'doctor' => $d['name'], 'tin' => $d['tin'], 'account_no' => $d['account_no'], 'account_name' => $d['account_name'] ?: without_title($d['name']),
-            'rate_bp' => $d['rate_bp'], 'gross' => 0, 'tax' => 0, 'deductions' => 0, 'net' => 0];
+            'bank' => $d['bank'], 'needs_rate' => false, 'rate_bp' => $d['rate_bp'], 'gross' => 0, 'tax' => 0, 'deductions' => 0, 'net' => 0];
     }
     foreach ($apvs as &$a) {
         $p = &$pay[$a['doctor_id']];
         $a['rate_bp'] = $p['rate_bp'];
         $a['doctor'] = $p['doctor'];
-        $c = $p['rate_bp'] === null ? ['tax' => null, 'net' => null] : compute_pf($a['gross'], $p['rate_bp'], $a['deductions']);
+        // Some reports give amounts that are already after tax.
+        $rate = $a['taxed'] ? 0 : $p['rate_bp'];
+        if (!$a['taxed']) $p['needs_rate'] = true;
+        $c = $rate === null ? ['tax' => null, 'net' => null] : compute_pf($a['gross'], $rate, $a['deductions']);
         $a += $c;
         if (!$frozen) {
             $p['gross'] += $a['gross'];
             $p['deductions'] += $a['deductions'];
-            $p['tax'] = $c['tax'] === null ? null : $p['tax'] + $c['tax'];
-            $p['net'] = $c['net'] === null ? null : $p['net'] + $c['net'];
+            $p['tax'] = $c['tax'] === null || $p['tax'] === null ? null : $p['tax'] + $c['tax'];
+            $p['net'] = $c['net'] === null || $p['net'] === null ? null : $p['net'] + $c['net'];
         }
         unset($p);
     }
@@ -64,8 +67,9 @@ function batch_details(array $batch, array $user): array
         foreach ($totals as $k => $t) $totals[$k] = $t === null || $p[$k] === null ? null : $t + $p[$k];
         if ($frozen) continue;
         $say = function (string $problem) use (&$problems, $p) { $problems[] = ['doctor_id' => $p['doctor_id'], 'doctor' => $p['doctor'], 'problem' => $problem]; };
-        if ($p['rate_bp'] === null) $say('No tax rate');
+        if ($p['needs_rate'] && $p['rate_bp'] === null) $say('No tax rate');
         if ($p['account_no'] === '') $say('No bank account number');
+        if ($p['bank'] === '') $say('No bank');
         if ($p['net'] !== null && $p['net'] <= 0) $say('Nothing left to pay after deductions');
     }
     $contributed = contributed($batch, $user);
@@ -124,8 +128,9 @@ function generate_batch(array $user, int $id, array $body): array
         $d = batch_details($b, $user);
         if (!$d['payments']) throw new UserError('Import at least one APV first.');
         if ($d['problems']) throw new UserError("{$d['problems'][0]['doctor']}: " . lcfirst($d['problems'][0]['problem']) . '. Fix every problem before generating.');
+        if (!in_array('bank', array_column(bank_layout()['columns'], 'field'), true) && array_filter($d['payments'], fn($p) => stripos($p['bank'], 'security bank') === false)) throw new UserError('Some doctors are paid through other banks, but the bank file has no Destination bank column. An administrator can add it in Settings.');
         q('DELETE FROM payments WHERE batch_id=?', $id);
-        foreach ($d['payments'] as $p) q('INSERT INTO payments VALUES (?,?,?,?,?,?,?,?,?,?,?)', $id, $p['doctor_id'], $p['doctor'], $p['tin'], $p['account_no'], $p['account_name'], $p['rate_bp'], $p['gross'], $p['tax'], $p['deductions'], $p['net']);
+        foreach ($d['payments'] as $p) q('INSERT INTO payments (batch_id,doctor_id,doctor,tin,account_no,account_name,rate_bp,gross,tax,deductions,net,bank) VALUES (?,?,?,?,?,?,?,?,?,?,?,?)', $id, $p['doctor_id'], $p['doctor'], $p['tin'], $p['account_no'], $p['account_name'], $p['rate_bp'] ?? 0, $p['gross'], $p['tax'], $p['deductions'], $p['net'], $p['bank']);
         q("UPDATE batches SET status='generated', pay_date=?, layout=?, return_reason='' WHERE id=?", $date, json_encode(bank_layout(), JSON_THROW_ON_ERROR), $id);
         touch_batch($id);
         log_event($user, 'generated', $id, null, 'Net ' . pesos($d['totals']['net']));
@@ -178,10 +183,13 @@ function send_bank_file(array $user, int $id): never
 
 // ---- import ----
 
-function review_apvs(array $rows, array $columns): array
+function review_apvs(array $sheets, array $columns): array
 {
+    $rows = array_values($sheets)[0];
+    $summary = count($sheets) > 1 ? parse_summary($sheets) : null;
     $m = $m0 = match_columns($rows, APV_FIELDS, $columns);
-    $items = $m['missing'] ? [] : parse_apvs($rows, $m);
+    if ($summary) $m = $m0 = ['missing' => []] + $m;
+    $items = $summary['items'] ?? ($m['missing'] ? [] : parse_apvs($rows, $m));
     $doctors = array_column(rows('SELECT id,name,name_key FROM doctors'), null, 'name_key');
     $seen = [];
     foreach ($items as &$it) {
@@ -203,20 +211,29 @@ function review_apvs(array $rows, array $columns): array
     $m['map'] = (object) $m['map'];
     $fields = [];
     foreach (APV_FIELDS as $k => $f) $fields[] = ['key' => $k, 'label' => $f['label'], 'required' => $f['required']];
-    return $m + ['fields' => $fields, 'items' => $items, 'report_total' => report_total($rows, $m0)];
+    return $m + ['fields' => $fields, 'items' => $items, 'tabs' => $summary['tabs'] ?? null, 'skipped' => $summary['skipped'] ?? [], 'report_total' => $summary ? $summary['report_total'] : report_total($rows, $m0)];
 }
 
-function import_apvs(array $user, array $rows, array $columns, array $query): array
+function plural_departments(int $n): string { return $n . ($n === 1 ? ' department' : ' departments'); }
+
+function import_apvs(array $user, array $sheets, array $columns, array $query): array
 {
-    $department = text_input($query['department'] ?? '', 'Department', 80, true);
+    $department = text_input($query['department'] ?? '', 'Department', 80);
     $filename = text_input($query['filename'] ?? '', 'File name', 250);
-    return transaction(function () use ($user, $rows, $columns, $query, $department, $filename) {
-        $ready = array_filter(review_apvs($rows, $columns)['items'], fn($i) => !$i['problems']);
+    return transaction(function () use ($user, $sheets, $columns, $query, $department, $filename) {
+        $review = review_apvs($sheets, $columns);
+        if (!$review['tabs'] && $department === '') throw new UserError('Department is required.');
+        $ready = array_filter($review['items'], fn($i) => !$i['problems']);
         $n = count($ready);
         if (!$n) throw new UserError('No rows are ready to import.');
         if ((string) $n !== ($query['expected'] ?? '')) throw new UserError('Some rows changed since you reviewed them. Review the file again.', 409);
-        q('INSERT OR IGNORE INTO departments (name) VALUES (?)', $department);
-        $dept = row('SELECT id FROM departments WHERE name=?', $department)['id'];
+        $depts = [];
+        foreach ($ready as $i) {
+            $name = $i['department'] ?? $department;
+            if (isset($depts[$name])) continue;
+            q('INSERT OR IGNORE INTO departments (name) VALUES (?)', $name);
+            $depts[$name] = row('SELECT id FROM departments WHERE name=?', $name)['id'];
+        }
         if (($query['batch'] ?? '') !== '') $id = find_batch((int) $query['batch'], OPEN)['id'];
         else {
             q('INSERT INTO batches (code,created_at) VALUES (?,?)', bin2hex(random_bytes(8)), gmdate('Y-m-d\TH:i:s\Z'));
@@ -224,9 +241,9 @@ function import_apvs(array $user, array $rows, array $columns, array $query): ar
             q('UPDATE batches SET code=? WHERE id=?', sprintf('PF-%s-%04d', date('Y'), $id), $id);
             log_event($user, 'created', $id);
         }
-        foreach ($ready as $i) q('INSERT INTO apvs (batch_id,department_id,doctor_id,apv_no,apv_date,particulars,gross,deductions) VALUES (?,?,?,?,?,?,?,?)',
-            $id, $dept, $i['doctor_id'], $i['apv_no'], $i['apv_date'], $i['particulars'], $i['gross'], $i['deductions']);
-        log_event($user, 'imported', $id, null, "$n from $department ($filename)");
+        foreach ($ready as $i) q('INSERT INTO apvs (batch_id,department_id,doctor_id,apv_no,apv_date,particulars,gross,deductions,taxed) VALUES (?,?,?,?,?,?,?,?,?)',
+            $id, $depts[$i['department'] ?? $department], $i['doctor_id'], $i['apv_no'], $i['apv_date'], $i['particulars'], $i['gross'], $i['deductions'], $i['taxed'] ?? 0);
+        log_event($user, 'imported', $id, null, "$n from " . ($review['tabs'] ? plural_departments(count($depts)) : $department) . " ($filename)");
         touch_batch($id);
         return ['batch' => $id, 'imported' => $n];
     });

@@ -49,8 +49,14 @@ const DOCTOR_FIELDS = {
   name: { label: 'Doctor', required: true, names: ['doctor', 'doctor name', 'name', 'physician', 'payee'] },
   tin: { label: 'TIN', names: ['tin', 'tin no'] },
   rate: { label: 'Tax rate', names: ['tax rate', 'tax rate %', 'rate', 'ewt', 'ewt rate', 'withholding tax rate'] },
-  account_no: { label: 'Account number', names: ['account no', 'account number', 'acct no', 'bank account', 'sb account no'] },
+  account_no: { label: 'Account number', names: ['account no', 'account number', 'destination account no', 'destination account number', 'acct no', 'bank account', 'sb account no'] },
   account_name: { label: 'Account name', names: ['account name', 'acct name'] },
+  bank: { label: 'Bank', names: ['destination bank', 'bank', 'bank name'] },
+};
+// A monthly PF summary: one tab per department, amounts already after tax.
+const SUMMARY_FIELDS = {
+  date: { label: 'Date', names: ['date'] }, name: { label: 'Payment to', required: true, names: ['payment to', 'name', 'medical professional', 'doctor', 'payee'] },
+  amount: { label: 'Amount', required: true, names: ['amount'] }, remarks: { label: 'Remarks', required: true, names: ['remarks'] },
 };
 
 const norm = (s) => String(s ?? '').toLowerCase().replace(/[._:()]/g, ' ').replace(/\s+/g, ' ').trim();
@@ -118,7 +124,9 @@ function matchColumns(rows, fields, chosen = {}) {
 }
 
 /** "Cruz, Ana, MD - Surgeon" is a role on one bill, not part of the name. */
-const withoutRole = (n) => String(n ?? '').trim().replace(/\b(M\.?\s?D\.?|R\.?\s?N\.?)\s*[-–]\s*[\p{L} ]+$/iu, '$1').trim();
+const ROLE = /\b(M\.?\s?D\.?|R\.?\s?N\.?)(?:\s*[-–]\s*([\p{L} ]+)|\s+(attending|surgeon|clinical))$/iu;
+const withoutRole = (n) => String(n ?? '').trim().replace(ROLE, '$1').trim();
+const roleOf = (n) => { const m = ROLE.exec(String(n).trim()), r = (m?.[3] ?? m?.[2] ?? '').trim().toLowerCase(); return r && r[0].toUpperCase() + r.slice(1); };
 const withoutTitle = (n) => withoutRole(n).replace(/[\s,]+(M\.?\s?D\.?|R\.?\s?N\.?)$/iu, '').trim();
 
 /** "Dr. Maria Santos, MD" and "SANTOS, MARIA" are the same person. */
@@ -185,12 +193,48 @@ function parseApvs(rows, match) {
   return out;
 }
 
+/** Same reading of a monthly PF summary as parse_summary() in app/import.php; null if the file isn't one. */
+function parseSummary(sheets) {
+  const items = [], tabs = [], skipped = [], isTotal = (r) => r.some((v) => /^\s*(grand )?total\b/i.test(String(v)));
+  let report_total = null;
+  for (const { name, rows } of sheets) {
+    const m = matchColumns(rows, SUMMARY_FIELDS);
+    if (m.missing.length) {
+      let found = null;
+      for (const r of rows) if (/^\s*(grand )?total/i.test(String(r[0] ?? ''))) found = toCentavos(r[1] ?? '') ?? found;
+      if (found == null) skipped.push(name);
+      report_total = found ?? report_total;
+      continue;
+    }
+    const lines = [], seen = new Map(), payeeOf = (r) => String(r[m.map.name] ?? '').trim();
+    let total = null;
+    for (let i = m.headerRow + 1; i < rows.length; i++) {
+      const at = (f) => (f in m.map ? rows[i][m.map[f]] ?? '' : ''), payee = payeeOf(rows[i]);
+      if (at('amount') === '' && !payee) continue;
+      const amount = toCentavos(at('amount'));
+      if (isTotal(rows[i]) || (!payee && !rows.slice(i + 1).some(payeeOf))) { total ??= amount; continue; }
+      const date = toDate(at('date')), role = roleOf(payee), problems = [];
+      let id = (String(at('remarks')).replace(/\s+/g, ' ').trim() || name) + (role ? ` (${role})` : '');
+      const key = `${id.toLowerCase()}|${nameKey(payee)}`;
+      seen.set(key, (seen.get(key) ?? 0) + 1);
+      if (seen.get(key) > 1) id += ` #${seen.get(key)}`;
+      if (!payee || payee === '#ERROR') problems.push('No name');
+      if (!amount) problems.push('Amount isn’t valid');
+      lines.push({ row: i + 1, department: name, apv_no: id, doctor: payee, gross: amount, billed: amount, paid: 0, deductions: 0, apv_date: date ?? '', particulars: '', taxed: 1, problems });
+    }
+    if (!lines.length) { skipped.push(name); continue; }
+    tabs.push({ name, lines: lines.length, sum: lines.reduce((s, x) => s + (x.gross ?? 0), 0), total });
+    items.push(...lines);
+  }
+  return tabs.length ? { items, tabs, skipped, report_total } : null;
+}
+
 const BANK_FIELDS = {
-  account_no: 'Account number', account_name: 'Account name', amount: 'Net amount', reference: 'Batch reference',
+  account_no: 'Account number', account_name: 'Account name', bank: 'Destination bank', amount: 'Net amount', reference: 'Batch reference',
   doctor: 'Doctor', tin: 'TIN', pay_date: 'Payment date', blank: 'Blank column',
 };
 const DEFAULT_LAYOUT = { sheet: 'Sheet1', headings: true, columns: [
-  { heading: 'Account Number', field: 'account_no' }, { heading: 'Account Name', field: 'account_name' },
+  { heading: 'Account Number', field: 'account_no' }, { heading: 'Account Name', field: 'account_name' }, { heading: 'Destination Bank', field: 'bank' },
   { heading: 'Amount', field: 'amount' }, { heading: 'Reference', field: 'reference' }] };
 const PEOPLE = [
   { id: 1, name: 'Paula', role: 'preparer' }, { id: 2, name: 'Alex', role: 'approver' }, { id: 3, name: 'Admin', role: 'admin' },
@@ -256,6 +300,7 @@ async function readXlsx(bytes) {
     if (kind === 'date') return n > 0 && n < 2958466 ? new Date((Math.floor(n) - epoch) * 864e5).toISOString().slice(0, 10) : '#ERROR';
     return kind === 'percent' ? `${Number((n * 100).toFixed(2))}%` : n;
   };
+  const sheets = [];
   for (const s of kids(book, 'sheet')) {
     if (!['visible', null].includes(s.getAttribute('state'))) continue;
     const id = [...s.attributes].find((a) => a.localName === 'id' && a.prefix)?.value, d = await xml(target.get(id));
@@ -274,17 +319,18 @@ async function readXlsx(bytes) {
       }
       if (row.length) rows[n - 1] = Array.from(row, (v) => v ?? '');
     }
-    if (rows.length) return Array.from(rows, (r) => r ?? []);
+    if (rows.length) sheets.push({ name: s.getAttribute('name').trim(), rows: Array.from(rows, (r) => r ?? []) });
   }
+  if (sheets.length) return sheets;
   throw new UserError('This workbook has no rows.');
 }
-async function readRows(blob, filename) {
+async function readSheets(blob, filename) {
   const bytes = new Uint8Array(await blob.arrayBuffer());
   if (!bytes.length) throw new UserError('This file is empty.');
   if (/\.csv$/i.test(filename)) {
     let text;
     try { text = new TextDecoder('utf-8', { fatal: true }).decode(bytes); } catch { text = new TextDecoder('windows-1252').decode(bytes); }
-    return parseCsv(text);
+    return [{ name: 'CSV', rows: parseCsv(text) }];
   }
   if (!/\.xlsx$/i.test(filename)) throw new UserError('Use an .xlsx or .csv file. For an older .xls file, choose Save As in Excel and pick .xlsx.');
   try { return await readXlsx(bytes); } catch (e) { throw e instanceof UserError ? e : broken(); }
@@ -325,7 +371,7 @@ function bankFile(batch, payments, layout) {
   const strings = [];
   const ref = (c, r) => (c >= 26 ? String.fromCharCode(64 + Math.floor(c / 26)) : '') + String.fromCharCode(65 + (c % 26)) + (r + 1);
   const data = rows.map((cells, r) => `<row r="${r + 1}">${cells.map(([v, s], c) => (v === '' ? '' : s === 3 ? `<c r="${ref(c, r)}" s="3"><v>${v}</v></c>` : `<c r="${ref(c, r)}" s="${s}" t="s"><v>${strings.push(v) - 1}</v></c>`)).join('')}</row>`).join('');
-  const cols = layout.columns.map((c, i) => `<col min="${i + 1}" max="${i + 1}" width="${/name|doctor/.test(c.field) ? 34 : 20}" customWidth="1"/>`).join('');
+  const cols = layout.columns.map((c, i) => `<col min="${i + 1}" max="${i + 1}" width="${/name|doctor|bank/.test(c.field) ? 34 : 20}" customWidth="1"/>`).join('');
   const head = '<?xml version="1.0" encoding="UTF-8" standalone="yes"?>\n', main = 'xmlns="http://schemas.openxmlformats.org/spreadsheetml/2006/main"';
   const rel = 'http://schemas.openxmlformats.org/officeDocument/2006/relationships', pkg = 'http://schemas.openxmlformats.org/package/2006', ct = 'application/vnd.openxmlformats-officedocument.spreadsheetml';
   const font = (x) => `<font>${x}<name val="Calibri"/></font>`, xf = (n, f) => `<xf numFmtId="${n}" fontId="${f}" fillId="0" borderId="0" xfId="0" applyNumberFormat="1" applyFont="1"/>`;
@@ -369,7 +415,7 @@ function doctorInput(b) {
   if (rate !== '' && rate_bp === null) throw new UserError('Enter the tax rate as a percentage, such as 10.');
   const account_no = String(b.account_no ?? '').replace(/[\s-]/g, '');
   if (!/^\d{0,30}$/.test(account_no)) throw new UserError('The account number can only contain digits.');
-  return { name, name_key, tin: text(b.tin, 'TIN', 30), rate_bp, account_no, account_name: text(b.account_name, 'Account name') };
+  return { name, name_key, tin: text(b.tin, 'TIN', 30), rate_bp, account_no, account_name: text(b.account_name, 'Account name'), bank: text(b.bank, 'Bank') };
 }
 function saveDoctor(s, b, id) {
   const d = doctorInput(b);
@@ -386,7 +432,7 @@ function touchOpen(s, id) {
 }
 function importDoctors(s, rows) {
   const m = matchColumns(rows, DOCTOR_FIELDS), r = { added: 0, updated: 0, existing: 0, problems: [] };
-  if (m.missing.length) throw new UserError('No Doctor column was found. Use the headings Doctor, TIN, Tax Rate, Account Number and Account Name.');
+  if (m.missing.length) throw new UserError('No Doctor column was found. Use the headings Doctor, TIN, Tax Rate, Account Number, Account Name and Destination Bank.');
   for (let i = m.headerRow + 1; i < rows.length; i++) {
     const v = Object.fromEntries(Object.entries(m.map).map(([k, c]) => [k, rows[i][c] ?? '']));
     if (!v.name) continue;
@@ -396,7 +442,7 @@ function importDoctors(s, rows) {
       const d = doctorInput(v), old = s.doctors.find((x) => x.name_key === d.name_key);
       if (!old) { saveDoctor(s, v); r.added++; continue; }
       // Fill in only what is missing, so a list can never replace a bank account already on file.
-      const fill = Object.fromEntries(['tin', 'rate_bp', 'account_no', 'account_name'].filter((k) => (old[k] == null || old[k] === '') && d[k] != null && d[k] !== '').map((k) => [k, d[k]]));
+      const fill = Object.fromEntries(['tin', 'rate_bp', 'account_no', 'account_name', 'bank'].filter((k) => (k !== 'bank' || !old.account_no || old.account_no === d.account_no) && (old[k] == null || old[k] === '') && d[k] != null && d[k] !== '').map((k) => [k, d[k]]));
       if (!Object.keys(fill).length) { r.existing++; continue; }
       Object.assign(old, fill); r.updated++;
       log(s, 'doctor changed', null, old.name, old.id);
@@ -421,11 +467,13 @@ function details(s, b) {
   if (frozen) for (const p of s.payments) if (p.batch_id === b.id) pay.set(p.doctor_id, p);
   const apvs = s.apvs.filter((a) => a.batch_id === b.id).map((a) => {
     const d = s.doctors.find((x) => x.id === a.doctor_id);
-    if (!pay.has(d.id)) pay.set(d.id, { doctor_id: d.id, doctor: d.name, tin: d.tin, account_no: d.account_no, account_name: d.account_name || withoutTitle(d.name), rate_bp: d.rate_bp, gross: 0, tax: 0, deductions: 0, net: 0 });
-    const p = pay.get(d.id), c = p.rate_bp == null ? { tax: null, net: null } : compute(a.gross, p.rate_bp, a.deductions);
+    if (!pay.has(d.id)) pay.set(d.id, { doctor_id: d.id, doctor: d.name, tin: d.tin, account_no: d.account_no, account_name: d.account_name || withoutTitle(d.name), bank: d.bank ?? '', needs_rate: false, rate_bp: d.rate_bp, gross: 0, tax: 0, deductions: 0, net: 0 });
+    const p = pay.get(d.id), rate = a.taxed ? 0 : p.rate_bp; // some amounts are already after tax
+    if (!a.taxed) p.needs_rate = true;
+    const c = rate == null ? { tax: null, net: null } : compute(a.gross, rate, a.deductions);
     if (!frozen) {
       p.gross += a.gross; p.deductions += a.deductions;
-      if (c.tax == null) p.tax = p.net = null; else { p.tax += c.tax; p.net += c.net; }
+      if (c.tax == null || p.tax == null) p.tax = p.net = null; else { p.tax += c.tax; p.net += c.net; }
     }
     return { ...a, ...c, doctor: p.doctor, rate_bp: p.rate_bp };
   }).sort((x, y) => x.doctor.localeCompare(y.doctor) || x.apv_date.localeCompare(y.apv_date) || x.apv_no.localeCompare(y.apv_no));
@@ -433,15 +481,18 @@ function details(s, b) {
   for (const p of payments) {
     for (const k of Object.keys(totals)) totals[k] = totals[k] == null || p[k] == null ? null : totals[k] + p[k];
     const say = (problem) => !frozen && problems.push({ doctor_id: p.doctor_id, doctor: p.doctor, problem });
-    if (p.rate_bp == null) say('No tax rate');
+    if (p.needs_rate && p.rate_bp == null) say('No tax rate');
     if (!p.account_no) say('No bank account number');
+    if (!p.bank) say('No bank');
     if (p.net != null && p.net <= 0) say('Nothing left to pay after deductions');
   }
   const events = s.events.filter((e) => e.batch_id === b.id).reverse().map((e) => ({ ...e, user: PEOPLE.find((p) => p.id === e.user_id).name }));
   return { ...b, apvs, payments, problems, totals, events, can_approve: b.status === 'generated' && me.role !== 'preparer' && !contributed(s, b) };
 }
-function review(s, rows, columns) {
-  const m = matchColumns(rows, APV_FIELDS, columns), items = m.missing.length ? [] : parseApvs(rows, m), seen = new Map();
+function review(s, sheets, columns) {
+  const { rows } = sheets[0], sum = sheets.length > 1 ? parseSummary(sheets) : null, m = matchColumns(rows, APV_FIELDS, columns);
+  if (sum) m.missing = [];
+  const items = sum?.items ?? (m.missing.length ? [] : parseApvs(rows, m)), seen = new Map();
   for (const it of items) {
     const d = s.doctors.find((x) => x.name_key === nameKey(it.doctor));
     if (!d) { if (it.doctor) { it.problems.push('Doctor isn’t in the list'); it.unknown = true; it.doctor = withoutRole(it.doctor); } continue; }
@@ -452,7 +503,7 @@ function review(s, rows, columns) {
     else if (seen.has(key)) it.problems.push(`Same APV as row ${seen.get(key)}`);
     else seen.set(key, it.row);
   }
-  return { ...m, items, report_total: reportTotal(rows, m), fields: Object.entries(APV_FIELDS).map(([key, f]) => ({ key, label: f.label, required: !!f.required })) };
+  return { ...m, items, tabs: sum?.tabs ?? null, skipped: sum?.skipped ?? [], report_total: sum ? sum.report_total : reportTotal(rows, m), fields: Object.entries(APV_FIELDS).map(([key, f]) => ({ key, label: f.label, required: !!f.required })) };
 }
 
 /** Each call works on its own copy of the data, saved only if nothing went wrong. */
@@ -460,8 +511,8 @@ async function call(method, path, body) {
   const [route, search = ''] = path.split('?'), query = new URLSearchParams(search);
   if (route === '/session') return { user: me, setup: false };
   if (route === '/users') return [];
-  const rows = body instanceof Blob ? await readRows(body, query.get('filename') ?? '') : null;
-  const b = body ? (rows ? body : JSON.parse(JSON.stringify(body))) : {}, s = load();
+  const sheets = body instanceof Blob ? await readSheets(body, query.get('filename') ?? '') : null;
+  const b = body ? (sheets ? body : JSON.parse(JSON.stringify(body))) : {}, s = load();
   const prepare = () => { if (me.role === 'approver') throw new UserError('An approver can’t do this. Switch to the preparer.'); };
   const same = (batch) => { if (b.revision !== batch.revision) throw new UserError('This batch changed while you were viewing it. Check it again.'); };
   const [, kind, id, action] = route.split('/');
@@ -485,12 +536,13 @@ async function call(method, path, body) {
       x.revision++; return {};
     }
     prepare();
-    if (route === '/import/preview') return review(s, rows, JSON.parse(query.get('columns') || '{}'));
+    if (route === '/import/preview') return review(s, sheets, JSON.parse(query.get('columns') || '{}'));
     if (route === '/import') {
-      const department = text(query.get('department'), 'Department', 80, true), ready = review(s, rows, JSON.parse(query.get('columns') || '{}')).items.filter((i) => !i.problems.length);
+      const department = text(query.get('department'), 'Department', 80), r = review(s, sheets, JSON.parse(query.get('columns') || '{}')), ready = r.items.filter((i) => !i.problems.length);
+      if (!r.tabs && !department) throw new UserError('Department is required.');
       if (!ready.length) throw new UserError('No rows are ready to import.');
       if (String(ready.length) !== query.get('expected')) throw new UserError('Some rows changed since you reviewed them. Review the file again.');
-      const dept = s.departments.find((d) => d.toLowerCase() === department.toLowerCase()) ?? (s.departments.push(department), department);
+      const dept = (n) => s.departments.find((d) => d.toLowerCase() === n.toLowerCase()) ?? (s.departments.push(n), n);
       let x;
       if (query.get('batch')) x = findBatch(s, query.get('batch'), OPEN);
       else {
@@ -498,15 +550,15 @@ async function call(method, path, body) {
         x = { id: s.batchNo, code: `PF-${new Date().getFullYear()}-${String(s.batchNo).padStart(4, '0')}`, status: 'draft', pay_date: '', return_reason: '', layout: null, revision: 0, created_at: now() };
         s.batches.push(x); log(s, 'created', x.id);
       }
-      for (const i of ready) s.apvs.push({ id: s.next++, batch_id: x.id, department: dept, doctor_id: i.doctor_id, apv_no: i.apv_no, apv_date: i.apv_date, particulars: i.particulars, gross: i.gross, deductions: i.deductions });
-      log(s, 'imported', x.id, `${ready.length} from ${dept} (${query.get('filename')})`); x.revision++;
+      for (const i of ready) s.apvs.push({ id: s.next++, batch_id: x.id, department: dept(i.department ?? department), taxed: i.taxed ?? 0, doctor_id: i.doctor_id, apv_no: i.apv_no, apv_date: i.apv_date, particulars: i.particulars, gross: i.gross, deductions: i.deductions });
+      log(s, 'imported', x.id, `${ready.length} from ${r.tabs ? `${new Set(ready.map((i) => i.department)).size} departments` : department} (${query.get('filename')})`); x.revision++;
       return { batch: x.id, imported: ready.length };
     }
     if (route === '/doctors/names') {
       const names = b.names.filter((n) => { const d = doctorInput({ name: n }); if (s.doctors.some((x) => x.name_key === d.name_key)) return false; saveDoctor(s, { name: n }); return true; });
       return { added: names.length };
     }
-    if (route === '/doctors/import') return importDoctors(s, rows);
+    if (route === '/doctors/import') return importDoctors(s, sheets[0].rows);
     if (kind === 'doctors') { saveDoctor(s, b, id ? +id : undefined); return {}; }
     if (kind === 'apvs') {
       const a = s.apvs.find((x) => x.id === +id);
@@ -531,6 +583,7 @@ async function call(method, path, body) {
       const d = details(s, x);
       if (!d.payments.length) throw new UserError('Import at least one APV first.');
       if (d.problems.length) throw new UserError(`${d.problems[0].doctor}: ${d.problems[0].problem.toLowerCase()}. Fix every problem before generating.`);
+      if (!(s.layout ?? DEFAULT_LAYOUT).columns.some((c) => c.field === 'bank') && d.payments.some((p) => !/security bank/i.test(p.bank))) throw new UserError('Some doctors are paid through other banks, but the bank file has no Destination bank column. An administrator can add it in Settings.');
       s.payments = [...s.payments.filter((p) => p.batch_id !== x.id), ...d.payments.map((p) => ({ ...p, batch_id: x.id }))];
       Object.assign(x, { status: 'generated', pay_date: date, return_reason: '', layout: s.layout ?? DEFAULT_LAYOUT }); x.revision++;
       log(s, 'generated', x.id, `Net ${(d.totals.net / 100).toFixed(2)}`); return {};
@@ -570,6 +623,6 @@ window.qaLocal = {
   call, download, people: PEOPLE,
   be: (id) => { me = PEOPLE.find((p) => p.id === +id); },
   reset: () => { memory = null; try { localStorage.removeItem(KEY); } catch { /* nothing saved */ } },
-  samples: [['Cash PF', 'apv-cash-pf.csv'], ['Radiology', 'apv-radiology.csv'], ['Surgery', 'apv-surgery.csv']].map(([dept, name]) => ({ dept, file: () => new File([SAMPLES[name]], name) })),
+  samples: [['Monthly summary', 'pf-summary.xlsx'], ['Cash PF', 'apv-cash-pf.csv'], ['Radiology', 'apv-radiology.csv'], ['Surgery', 'apv-surgery.csv']].map(([dept, name]) => ({ dept, file: () => new File([name.endsWith('.xlsx') ? Uint8Array.from(atob(SAMPLES[name]), (c) => c.charCodeAt(0)) : SAMPLES[name]], name) })),
 };
 }

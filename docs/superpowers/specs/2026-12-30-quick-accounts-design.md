@@ -11,6 +11,8 @@ Guidelines as the look, and "SB Excel" meaning the Security Bank upload file.
 
 ## Rules
 - Tax = gross PF × the doctor's own rate, rounded half-up to the centavo. Net = gross − tax − deductions.
+- Monthly PF summary amounts are already after tax (confirmed 2026-12-31): no tax is deducted and no rate is needed.
+- Every doctor needs a destination bank; payments to other banks need a Destination bank column in the bank file.
   Money is stored as whole centavos. No rate is assumed: a doctor without one blocks generation.
 - The same APV number for the same doctor can't be imported twice, whichever department it comes from.
 - A file is re-read and re-checked on the server when it is imported; only rows without problems are saved.

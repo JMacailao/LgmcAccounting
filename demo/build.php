@@ -6,6 +6,7 @@ $read = fn(string $f): string => file_get_contents("$root/$f");
 $icon = 'data:image/svg+xml;base64,' . base64_encode($read('public/icon.svg'));
 $samples = [];
 foreach (['doctors.csv', 'apv-cash-pf.csv', 'apv-radiology.csv', 'apv-surgery.csv'] as $f) $samples[$f] = $read("samples/$f");
+$samples['pf-summary.xlsx'] = base64_encode($read('samples/pf-summary.xlsx'));
 $local = str_replace('/*SAMPLES*/{}', json_encode($samples, JSON_HEX_TAG | JSON_UNESCAPED_UNICODE), $read('demo/local.js'), $n);
 if ($n !== 1) exit("Sample marker missing\n");
 // The page's viewer can force light or dark, so repeat each palette for that.
