@@ -9,6 +9,7 @@ const APV_FIELDS = [
     'deductions' => ['label' => 'Other deductions', 'required' => false, 'names' => ['other deductions', 'deductions', 'deduction', 'less']],
     'particulars' => ['label' => 'Patient', 'required' => false, 'names' => ['patient', 'patient name', 'particulars', 'description', 'remarks']],
     'paid' => ['label' => 'Paid amount', 'required' => false, 'names' => ['paid amount', 'amount paid', 'paid']],
+    'balance' => ['label' => 'Balance', 'required' => false, 'names' => ['balance', 'balance due', 'unpaid']],
 ];
 const DOCTOR_FIELDS = [
     'name' => ['label' => 'Doctor', 'required' => true, 'names' => ['doctor', 'doctor name', 'name', 'physician', 'payee']],
@@ -138,7 +139,7 @@ function parse_apvs(array $rows, array $match): array
         if ($apv === '' && ($doctor === '' || preg_match($total, $doctor))) {
             // Skip total and signature lines, but never drop an unexplained amount silently.
             if ($gross && !preg_grep('/total/i', array_map('strval', $row)))
-                $out[] = ['row' => $i + 1, 'apv_no' => '', 'doctor' => '', 'gross' => $gross, 'deductions' => 0, 'apv_date' => '', 'particulars' => '', 'problems' => ['No APV number or doctor']];
+                $out[] = ['row' => $i + 1, 'apv_no' => '', 'doctor' => '', 'gross' => $gross, 'billed' => $gross, 'paid' => 0, 'deductions' => 0, 'apv_date' => '', 'particulars' => '', 'problems' => ['No APV number or doctor']];
             continue;
         }
         $raw = $at('deductions');
@@ -149,10 +150,17 @@ function parse_apvs(array $rows, array $match): array
         if ($doctor === '' || $doctor === '#ERROR') $problems[] = 'No doctor';
         if (!$gross) $problems[] = 'Gross PF isn’t a valid amount';
         if ($deductions === null) $problems[] = 'Deductions isn’t a valid amount';
-        $paid = $at('paid');
-        if ($paid !== '' && $paid !== '-' && to_centavos($paid) !== 0) $problems[] = 'Already shows a paid amount';
+        // Paid means already paid to the doctor, so only the rest is owed.
+        $billed = $gross;
+        $paid = in_array($at('paid'), ['', '-'], true) ? 0 : to_centavos($at('paid'));
+        if ($paid === null || ($gross && $paid > $gross)) $problems[] = 'Paid amount isn’t valid';
+        elseif ($gross && $paid === $gross) $problems[] = 'Already paid in full';
+        elseif ($gross) {
+            $gross -= $paid;
+            if ($at('balance') !== '' && to_centavos($at('balance')) !== $gross) $problems[] = 'Balance doesn’t match PF less paid';
+        }
         if ($date === null) $problems[] = 'Date isn’t readable';
-        $out[] = ['row' => $i + 1, 'apv_no' => $apv, 'doctor' => $doctor, 'gross' => $gross, 'deductions' => $deductions, 'apv_date' => $date ?? '', 'particulars' => (string) $at('particulars'), 'problems' => $problems];
+        $out[] = ['row' => $i + 1, 'apv_no' => $apv, 'doctor' => $doctor, 'gross' => $gross, 'billed' => $billed, 'paid' => $paid, 'deductions' => $deductions, 'apv_date' => $date ?? '', 'particulars' => (string) $at('particulars'), 'problems' => $problems];
     }
     return $out;
 }

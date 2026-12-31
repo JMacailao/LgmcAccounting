@@ -231,6 +231,7 @@ const APV_FIELDS = {
   deductions: { label: 'Other deductions', names: ['other deductions', 'deductions', 'deduction', 'less'] },
   particulars: { label: 'Patient', names: ['patient', 'patient name', 'particulars', 'description', 'remarks'] },
   paid: { label: 'Paid amount', names: ['paid amount', 'amount paid', 'paid'] },
+  balance: { label: 'Balance', names: ['balance', 'balance due', 'unpaid'] },
 };
 const DOCTOR_FIELDS = {
   name: { label: 'Doctor', required: true, names: ['doctor', 'doctor name', 'name', 'physician', 'payee'] },
@@ -344,12 +345,13 @@ function parseApvs(rows, match) {
     // Totals and signature lines have neither an APV number nor a doctor to pay.
     if (!apv_no && (!doctor || /^(grand |sub)?\s*total/i.test(doctor))) {
       if (toCentavos(at('gross')) && !rows[i].some((v) => /total/i.test(String(v))))
-        out.push({ row: i + 1, apv_no, doctor, gross: toCentavos(at('gross')), deductions: 0, apv_date: '', particulars: '', problems: ['No APV number or doctor'] });
+        out.push({ row: i + 1, apv_no, doctor, gross: toCentavos(at('gross')), billed: toCentavos(at('gross')), paid: 0, deductions: 0, apv_date: '', particulars: '', problems: ['No APV number or doctor'] });
       continue;
     }
     if (/^(grand |sub)?\s*total\b/i.test(apv_no)) continue;
     const problems = [];
-    const gross = toCentavos(at('gross'));
+    const billed = toCentavos(at('gross'));
+    let gross = billed;
     const rawDed = at('deductions');
     const deductions = rawDed === '' || rawDed === '-' ? 0 : toCentavos(rawDed);
     const apv_date = toDate(at('apv_date'));
@@ -357,10 +359,16 @@ function parseApvs(rows, match) {
     if (!doctor || doctor === '#ERROR') problems.push('No doctor');
     if (!gross) problems.push('Gross PF isn’t a valid amount');
     if (deductions === null) problems.push('Deductions isn’t a valid amount');
-    const paid = at('paid');
-    if (paid !== '' && paid !== '-' && toCentavos(paid) !== 0) problems.push('Already shows a paid amount');
+    // Paid means already paid to the doctor, so only the rest is owed.
+    const paid = ['', '-'].includes(at('paid')) ? 0 : toCentavos(at('paid'));
+    if (paid === null || (gross && paid > gross)) problems.push('Paid amount isn’t valid');
+    else if (gross && paid === gross) problems.push('Already paid in full');
+    else if (gross) {
+      gross -= paid;
+      if (at('balance') !== '' && toCentavos(at('balance')) !== gross) problems.push('Balance doesn’t match PF less paid');
+    }
     if (apv_date === null) problems.push('Date isn’t readable');
-    out.push({ row: i + 1, apv_no, doctor, gross, deductions, apv_date: apv_date ?? '', particulars: String(at('particulars')), problems });
+    out.push({ row: i + 1, apv_no, doctor, gross, billed, paid, deductions, apv_date: apv_date ?? '', particulars: String(at('particulars')), problems });
   }
   return out;
 }
@@ -375,7 +383,7 @@ const DEFAULT_LAYOUT = { sheet: 'Sheet1', headings: true, columns: [
 const PEOPLE = [
   { id: 1, name: 'Paula', role: 'preparer' }, { id: 2, name: 'Alex', role: 'approver' }, { id: 3, name: 'Admin', role: 'admin' },
 ];
-const SAMPLES = {"doctors.csv":"Doctor,TIN,Tax Rate,Account Number,Account Name\n\"Santos, Maria L.\",000-000-001,10,0000012345678,MARIA L SANTOS\n\"Reyes, Antonio\",000-000-002,5,0000012345679,ANTONIO REYES\n\"Cruz, Elena P.\",000-000-003,10,0000012345680,ELENA P CRUZ\n\"Garcia, Ramon\",000-000-004,5,,RAMON GARCIA\n","apv-cash-pf.csv":"SAMPLE HOSPITAL,,,,,,,,,,,,,\nCash Professional Fees,,,,,,,,,,,,,\nDate : 11\/1\/2026 - 12\/31\/2026,,,,,,,,,,,,,\n,,Document Date,,Document No.,,Patient Name,,Doctor Name,,PF Amount,,Paid Amount,\nI,12\/01\/2026,,9001,,\"SAMPLE, PATIENT ONE\",,\"Santos, Maria L., MD\",,\"10,080.00\",,0.00,,\nI,12\/01\/2026,,9001,,\"SAMPLE, PATIENT ONE\",,\"Reyes, Antonio, MD - Surgeon\",,\"28,000.00\",,0.00,,\nI,12\/02\/2026,,9002,,\"SAMPLE, PATIENT TWO\",,\"Santos, Maria L., MD- Attending\",,626.40,,0.00,,\nI,12\/02\/2026,,9002,,\"SAMPLE, PATIENT TWO\",,\"Lim, Nadia, MD\",,\"6,000.00\",,0.00,,\nO,12\/03\/2026,,9003,,\"SAMPLE, PATIENT THREE\",,\"Dizon, Carla, RN\",,\"1,000.00\",,0.00,,\nO,12\/03\/2026,,9004,,\"SAMPLE, PATIENT FOUR\",,\"Lim, Nadia, MD - Attending\",,\"2,500.00\",,\"2,500.00\",,\nTotal \u003E\u003E,,,,,,,,,\"48,206.40\",,\"2,500.00\",,\n","apv-radiology.csv":"Sample Hospital\nRadiology professional fees\nAPV No.,Date,Doctor,Patient,Gross PF,Other Deductions\nRAD-1024,12\/15\/2026,\"Dr. Maria L. Santos, MD\",Sample patient A,\"25,000.00\",\nRAD-1025,12\/15\/2026,\"Reyes, Antonio\",Sample patient B,\"18,450.50\",500.00\nRAD-1026,12\/16\/2026,\"Dr. Maria L. Santos, MD\",Sample patient C,\"7,333.33\",\nRAD-1026,12\/16\/2026,\"Santos, Maria L.\",Sample patient C,\"7,333.33\",\nRAD-1027,12\/16\/2026,\"Dr. Nadia Lim\",Sample patient D,\"9,000.00\",\n,,TOTAL,,\"67,117.16\",500.00\n","apv-surgery.csv":"APV No.,Date,Doctor,Particulars,Gross PF,Other Deductions\nSUR-0310,12\/17\/2026,\"Dra. Elena P. Cruz\",Appendectomy,\"60,000.00\",\"2,000.00\"\nSUR-0311,12\/18\/2026,\"Dr. Antonio Reyes\",Surgical assist,\"15,000.00\",\n"};
+const SAMPLES = {"doctors.csv":"Doctor,TIN,Tax Rate,Account Number,Account Name\n\"Santos, Maria L.\",000-000-001,10,0000012345678,MARIA L SANTOS\n\"Reyes, Antonio\",000-000-002,5,0000012345679,ANTONIO REYES\n\"Cruz, Elena P.\",000-000-003,10,0000012345680,ELENA P CRUZ\n\"Garcia, Ramon\",000-000-004,5,,RAMON GARCIA\n","apv-cash-pf.csv":"SAMPLE HOSPITAL,,,,,,,,,,,,,\nCash Professional Fees,,,,,,,,,,,,,\nDate : 11\/1\/2026 - 12\/31\/2026,,,,,,,,,,,,,\n,,Document Date,,Document No.,,Patient Name,,Doctor Name,,PF Amount,,Paid Amount,,Balance\nI,12\/01\/2026,,9001,,\"SAMPLE, PATIENT ONE\",,\"Santos, Maria L., MD\",,\"10,080.00\",,0.00,,\nI,12\/01\/2026,,9001,,\"SAMPLE, PATIENT ONE\",,\"Reyes, Antonio, MD - Surgeon\",,\"28,000.00\",,0.00,,\nI,12\/02\/2026,,9002,,\"SAMPLE, PATIENT TWO\",,\"Santos, Maria L., MD- Attending\",,626.40,,0.00,,\nI,12\/02\/2026,,9002,,\"SAMPLE, PATIENT TWO\",,\"Lim, Nadia, MD\",,\"6,000.00\",,0.00,,\nO,12\/03\/2026,,9003,,\"SAMPLE, PATIENT THREE\",,\"Dizon, Carla, RN\",,\"1,000.00\",,0.00,,\nO,12\/03\/2026,,9004,,\"SAMPLE, PATIENT FOUR\",,\"Lim, Nadia, MD - Attending\",,\"2,500.00\",,\"2,500.00\",,0.00,\nO,12\/03\/2026,,9005,,\"SAMPLE, PATIENT FIVE\",,\"Lim, Nadia, MD\",,\"4,000.00\",,\"1,500.00\",,\"2,500.00\",\nTotal \u003E\u003E,,,,,,,,,\"52,206.40\",,\"4,000.00\",,\"48,206.40\"\n","apv-radiology.csv":"Sample Hospital\nRadiology professional fees\nAPV No.,Date,Doctor,Patient,Gross PF,Other Deductions\nRAD-1024,12\/15\/2026,\"Dr. Maria L. Santos, MD\",Sample patient A,\"25,000.00\",\nRAD-1025,12\/15\/2026,\"Reyes, Antonio\",Sample patient B,\"18,450.50\",500.00\nRAD-1026,12\/16\/2026,\"Dr. Maria L. Santos, MD\",Sample patient C,\"7,333.33\",\nRAD-1026,12\/16\/2026,\"Santos, Maria L.\",Sample patient C,\"7,333.33\",\nRAD-1027,12\/16\/2026,\"Dr. Nadia Lim\",Sample patient D,\"9,000.00\",\n,,TOTAL,,\"67,117.16\",500.00\n","apv-surgery.csv":"APV No.,Date,Doctor,Particulars,Gross PF,Other Deductions\nSUR-0310,12\/17\/2026,\"Dra. Elena P. Cruz\",Appendectomy,\"60,000.00\",\"2,000.00\"\nSUR-0311,12\/18\/2026,\"Dr. Antonio Reyes\",Surgical assist,\"15,000.00\",\n"};
 
 // ---- Excel files ----
 const broken = () => new UserError('This Excel file can’t be opened. Save it again in Excel and retry.');
@@ -978,7 +986,7 @@ const pages = {
       drop.ondrop = (e) => { e.preventDefault(); drop.classList.remove('over'); take(e.dataTransfer.files[0]); };
       function show(r) {
         const ready = r.items.filter((i) => !i.problems.length), bad = r.items.length - ready.length;
-        const names = [...new Set(r.items.filter((i) => i.unknown).map((i) => i.doctor))], read = r.items.reduce((s, i) => s + (i.gross ?? 0), 0);
+        const names = [...new Set(r.items.filter((i) => i.unknown).map((i) => i.doctor))], read = r.items.reduce((s, i) => s + (i.billed ?? 0), 0);
         $('#preview').innerHTML = html`
           <details class="panel" ${r.missing.length > 0 && 'open'}><summary>Match columns</summary><div class="pad"><div class="fields">${r.fields.map((f) => html`<label class="f">${f.label}${f.required && ' (required)'}<select data-col="${f.key}"><option value="">Not in this file</option>${r.headings.map((h, i) => h && html`<option value="${i}" ${r.map[f.key] === i && 'selected'}>${h}</option>`)}</select></label>`)}</div></div></details>
           ${r.missing.length ? html`<div class="note red">Choose the column for: ${r.missing.join(', ')}.</div>`
@@ -987,7 +995,7 @@ const pages = {
             ${r.report_total != null && (r.report_total === read ? html`<div class="note green">All rows add up to the report’s total of ₱${money(read)}.</div>` : html`<div class="note red">The rows add up to ₱${money(read)}, but the report’s total is ₱${money(r.report_total)}. Check the file before importing.</div>`)}
             <section class="panel"><header><h2>${ready.length} of ${plural(r.items.length, 'row')} ready</h2><button class="primary" id="go" ${!ready.length && 'disabled'}>Import ${plural(ready.length, 'APV')}</button></header>
             ${bad > 0 && html`<p class="pad dim">Rows with a problem won’t be imported. Fix them and import the file again; rows already imported are skipped.</p>`}
-            <div class="scroll"><table><thead><tr><th>Row<th>APV number<th>Date<th>Doctor<th>Patient<th class="num">Gross PF<th class="num">Deductions<th>Status</tr></thead><tbody>${r.items.map((i) => html`<tr><td>${i.row}<td class="nowrap">${i.apv_no || '–'}<td class="nowrap">${day(i.apv_date)}<td>${i.doctor || '–'}<td>${i.particulars || '–'}<td class="num">${money(i.gross)}<td class="num">${money(i.deductions)}<td><div class="row">${i.problems.length ? i.problems.map((p) => html`<span class="badge red">${p}</span>`) : html`<span class="badge green">Ready</span>`}${i.unknown && html`<button data-add="${i.doctor}" aria-label="Add ${i.doctor}">Add Doctor</button>`}</div></tr>`)}</tbody>
+            <div class="scroll"><table><thead><tr><th>Row<th>APV number<th>Date<th>Doctor<th>Patient<th class="num">PF to pay<th class="num">Deductions<th>Status</tr></thead><tbody>${r.items.map((i) => html`<tr><td>${i.row}<td class="nowrap">${i.apv_no || '–'}<td class="nowrap">${day(i.apv_date)}<td>${i.doctor || '–'}<td>${i.particulars || '–'}<td class="num">${money(i.gross)}<td class="num">${money(i.deductions)}<td><div class="row">${i.problems.length ? i.problems.map((p) => html`<span class="badge red">${p}</span>`) : html`<span class="badge green">Ready</span>`}${i.paid > 0 && !i.problems.length && html`<span class="badge">Less ${money(i.paid)} already paid</span>`}${i.unknown && html`<button data-add="${i.doctor}" aria-label="Add ${i.doctor}">Add Doctor</button>`}</div></tr>`)}</tbody>
             <tfoot><tr><td colspan="5">Ready to import<td class="num">${money(ready.reduce((s, i) => s + i.gross, 0))}<td class="num">${money(ready.reduce((s, i) => s + i.deductions, 0))}<td></tr></tfoot></table></div></section>`}`;
         $$('[data-col]').forEach((s) => { s.onchange = () => { columns = Object.fromEntries($$('[data-col]').map((x) => [x.dataset.col, x.value === '' ? null : +x.value])); load(); }; });
         $$('[data-add]').forEach((b) => { b.onclick = () => doctorSheet({ name: b.dataset.add }); });

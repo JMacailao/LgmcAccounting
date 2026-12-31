@@ -43,6 +43,7 @@ const APV_FIELDS = {
   deductions: { label: 'Other deductions', names: ['other deductions', 'deductions', 'deduction', 'less'] },
   particulars: { label: 'Patient', names: ['patient', 'patient name', 'particulars', 'description', 'remarks'] },
   paid: { label: 'Paid amount', names: ['paid amount', 'amount paid', 'paid'] },
+  balance: { label: 'Balance', names: ['balance', 'balance due', 'unpaid'] },
 };
 const DOCTOR_FIELDS = {
   name: { label: 'Doctor', required: true, names: ['doctor', 'doctor name', 'name', 'physician', 'payee'] },
@@ -156,12 +157,13 @@ function parseApvs(rows, match) {
     // Totals and signature lines have neither an APV number nor a doctor to pay.
     if (!apv_no && (!doctor || /^(grand |sub)?\s*total/i.test(doctor))) {
       if (toCentavos(at('gross')) && !rows[i].some((v) => /total/i.test(String(v))))
-        out.push({ row: i + 1, apv_no, doctor, gross: toCentavos(at('gross')), deductions: 0, apv_date: '', particulars: '', problems: ['No APV number or doctor'] });
+        out.push({ row: i + 1, apv_no, doctor, gross: toCentavos(at('gross')), billed: toCentavos(at('gross')), paid: 0, deductions: 0, apv_date: '', particulars: '', problems: ['No APV number or doctor'] });
       continue;
     }
     if (/^(grand |sub)?\s*total\b/i.test(apv_no)) continue;
     const problems = [];
-    const gross = toCentavos(at('gross'));
+    const billed = toCentavos(at('gross'));
+    let gross = billed;
     const rawDed = at('deductions');
     const deductions = rawDed === '' || rawDed === '-' ? 0 : toCentavos(rawDed);
     const apv_date = toDate(at('apv_date'));
@@ -169,10 +171,16 @@ function parseApvs(rows, match) {
     if (!doctor || doctor === '#ERROR') problems.push('No doctor');
     if (!gross) problems.push('Gross PF isn’t a valid amount');
     if (deductions === null) problems.push('Deductions isn’t a valid amount');
-    const paid = at('paid');
-    if (paid !== '' && paid !== '-' && toCentavos(paid) !== 0) problems.push('Already shows a paid amount');
+    // Paid means already paid to the doctor, so only the rest is owed.
+    const paid = ['', '-'].includes(at('paid')) ? 0 : toCentavos(at('paid'));
+    if (paid === null || (gross && paid > gross)) problems.push('Paid amount isn’t valid');
+    else if (gross && paid === gross) problems.push('Already paid in full');
+    else if (gross) {
+      gross -= paid;
+      if (at('balance') !== '' && toCentavos(at('balance')) !== gross) problems.push('Balance doesn’t match PF less paid');
+    }
     if (apv_date === null) problems.push('Date isn’t readable');
-    out.push({ row: i + 1, apv_no, doctor, gross, deductions, apv_date: apv_date ?? '', particulars: String(at('particulars')), problems });
+    out.push({ row: i + 1, apv_no, doctor, gross, billed, paid, deductions, apv_date: apv_date ?? '', particulars: String(at('particulars')), problems });
   }
   return out;
 }

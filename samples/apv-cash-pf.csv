@@ -1,11 +1,12 @@
 SAMPLE HOSPITAL,,,,,,,,,,,,,
 Cash Professional Fees,,,,,,,,,,,,,
 Date : 11/1/2026 - 12/31/2026,,,,,,,,,,,,,
-,,Document Date,,Document No.,,Patient Name,,Doctor Name,,PF Amount,,Paid Amount,
+,,Document Date,,Document No.,,Patient Name,,Doctor Name,,PF Amount,,Paid Amount,,Balance
 I,12/01/2026,,9001,,"SAMPLE, PATIENT ONE",,"Santos, Maria L., MD",,"10,080.00",,0.00,,
 I,12/01/2026,,9001,,"SAMPLE, PATIENT ONE",,"Reyes, Antonio, MD - Surgeon",,"28,000.00",,0.00,,
 I,12/02/2026,,9002,,"SAMPLE, PATIENT TWO",,"Santos, Maria L., MD- Attending",,626.40,,0.00,,
 I,12/02/2026,,9002,,"SAMPLE, PATIENT TWO",,"Lim, Nadia, MD",,"6,000.00",,0.00,,
 O,12/03/2026,,9003,,"SAMPLE, PATIENT THREE",,"Dizon, Carla, RN",,"1,000.00",,0.00,,
-O,12/03/2026,,9004,,"SAMPLE, PATIENT FOUR",,"Lim, Nadia, MD - Attending",,"2,500.00",,"2,500.00",,
-Total >>,,,,,,,,,"48,206.40",,"2,500.00",,
+O,12/03/2026,,9004,,"SAMPLE, PATIENT FOUR",,"Lim, Nadia, MD - Attending",,"2,500.00",,"2,500.00",,0.00,
+O,12/03/2026,,9005,,"SAMPLE, PATIENT FIVE",,"Lim, Nadia, MD",,"4,000.00",,"1,500.00",,"2,500.00",
+Total >>,,,,,,,,,"52,206.40",,"4,000.00",,"48,206.40"

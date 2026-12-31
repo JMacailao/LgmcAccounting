@@ -33,11 +33,14 @@ same('Madla-Ramos, Ana, MD', without_role('Madla-Ramos, Ana, MD'));
 // The hospital's Cash Professional Fees report: headings sit beside their data
 $cash = read_rows(file_get_contents(__DIR__ . '/../samples/apv-cash-pf.csv'), 'c.csv');
 $m = match_columns($cash, APV_FIELDS);
-same(['apv_no' => 3, 'apv_date' => 1, 'doctor' => 7, 'gross' => 9, 'particulars' => 5, 'paid' => 11], $m['map']);
+same(['apv_no' => 3, 'apv_date' => 1, 'doctor' => 7, 'gross' => 9, 'particulars' => 5, 'paid' => 11, 'balance' => 13], $m['map']);
 $items = parse_apvs($cash, $m);
-same([0, 0, 0, 0, 0, 1], array_map(fn($i) => count($i['problems']), $items));
+same([[], [], [], [], [], ['Already paid in full'], []], array_column($items, 'problems'));
+same([250000, 400000, 150000], [$items[6]['gross'], $items[6]['billed'], $items[6]['paid']]);
+$one = fn(string $paid, string $bal) => parse_apvs($r = parse_csv("APV No,Doctor,PF,Paid,Balance\n1,A,100,$paid,$bal"), match_columns($r, APV_FIELDS))[0]['problems'];
+same([], $one('40', '60')); same(['Balance doesn’t match PF less paid'], $one('40', '50')); same(['Paid amount isn’t valid'], $one('140', '')); same(['Paid amount isn’t valid'], $one('x', ''));
 same(['9001', '2026-12-01', 'SAMPLE, PATIENT ONE'], [$items[0]['apv_no'], $items[0]['apv_date'], $items[0]['particulars']]);
-same(4820640, report_total($cash, $m)); same(4820640, array_sum(array_column($items, 'gross')));
+same(5220640, report_total($cash, $m)); same(5220640, array_sum(array_column($items, 'billed')));
 
 // Excel reading: titles, formulas, dates, percentages, gaps, prefixed XML
 $ns = 'xmlns:x="http://schemas.openxmlformats.org/spreadsheetml/2006/main" xmlns:r="http://schemas.openxmlformats.org/officeDocument/2006/relationships"';

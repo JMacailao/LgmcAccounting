@@ -37,7 +37,7 @@ Try it with the made-up files in `samples/`: import `doctors.csv` under Doctors,
 ## APV files
 
 The Cash Professional Fees report (`FMS_ADHOC_PrintCashPF.xlsx`) can be imported as it is. Each document number and doctor
-is one APV. Rows that already show a paid amount are held back. Never put real reports in this repository: they name patients.
+is one APV. Paid Amount means already paid to the doctor: fully paid rows are skipped and partly paid rows pay only the balance, taxed on that balance. Never put real reports in this repository: they name patients.
 
 ## Files
 
