@@ -1,19 +1,19 @@
 :root {
-  --bg: #f6f6f1; --panel: #fff; --glass: rgb(255 255 255 / .72); --text: #192d29; --dim: #526660; --line: rgb(0 0 0 / .12);
-  --fill: rgb(0 0 0 / .055); --fill-2: rgb(0 0 0 / .09); --accent: #116453; --logo: #116453; --accent-hover: #094c40; --link: #106352;
+  --bg: #f5f5f7; --panel: #fff; --glass: rgb(255 255 255 / .72); --text: #1d1d1f; --dim: #62626a; --line: rgb(0 0 0 / .12);
+  --fill: rgb(0 0 0 / .055); --fill-2: rgb(0 0 0 / .09); --accent: #0071e3; --logo: #0071e3; --accent-hover: #0064ca; --link: #0062c4;
   --red: #c41e16; --red-bg: rgb(255 59 48 / .1); --green: #1b6e33; --green-bg: rgb(52 199 89 / .16);
-  --orange: #8f4700; --orange-bg: rgb(255 149 0 / .15); --blue-bg: rgb(17 100 83 / .11);
+  --orange: #8f4700; --orange-bg: rgb(255 149 0 / .15); --blue-bg: rgb(0 113 227 / .11);
   --radius: 16px; --shadow: 0 1px 2px rgb(0 0 0 / .05), 0 8px 28px rgb(0 0 0 / .09); --hover: rgb(0 0 0 / .035);
   color-scheme: light dark;
-  --updown: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 12 16' fill='none' stroke='%23526660' stroke-width='1.8' stroke-linecap='round' stroke-linejoin='round'%3E%3Cpath d='m3 6 3-3 3 3M3 10l3 3 3-3'/%3E%3C/svg%3E");
-  --glass-icon: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 24 24' fill='none' stroke='%23526660' stroke-width='1.8' stroke-linecap='round' stroke-linejoin='round'%3E%3Ccircle cx='10.5' cy='10.5' r='6.5'/%3E%3Cpath d='m15.500 15.500 5 5'/%3E%3C/svg%3E");
+  --updown: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 12 16' fill='none' stroke='%2362626a' stroke-width='1.8' stroke-linecap='round' stroke-linejoin='round'%3E%3Cpath d='m3 6 3-3 3 3M3 10l3 3 3-3'/%3E%3C/svg%3E");
+  --glass-icon: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 24 24' fill='none' stroke='%2362626a' stroke-width='1.8' stroke-linecap='round' stroke-linejoin='round'%3E%3Ccircle cx='10.5' cy='10.5' r='6.5'/%3E%3Cpath d='m15.500 15.500 5 5'/%3E%3C/svg%3E");
 }
 @media (prefers-color-scheme: dark) {
   :root {
-    --bg: #101b19; --panel: #192825; --glass: rgb(50 50 54 / .72); --text: #f6f6f1; --dim: #a9a9b1; --line: rgb(255 255 255 / .14);
-    --fill: rgb(255 255 255 / .08); --fill-2: rgb(255 255 255 / .14); --link: #80dbc1; --logo: #80dbc1;
+    --bg: #1c1c1e; --panel: #2a2a2c; --glass: rgb(50 50 54 / .72); --text: #f5f5f7; --dim: #a9a9b1; --line: rgb(255 255 255 / .14);
+    --fill: rgb(255 255 255 / .08); --fill-2: rgb(255 255 255 / .14); --link: #5eb0ff; --logo: #3d9bff;
     --red: #ff8078; --red-bg: rgb(255 69 58 / .16); --green: #5fdb7f; --green-bg: rgb(48 209 88 / .16);
-    --orange: #ffb340; --orange-bg: rgb(255 159 10 / .16); --blue-bg: rgb(80 210 175 / .2); --shadow: 0 1px 2px rgb(0 0 0 / .3), 0 10px 30px rgb(0 0 0 / .4); --hover: rgb(255 255 255 / .045);
+    --orange: #ffb340; --orange-bg: rgb(255 159 10 / .16); --blue-bg: rgb(10 132 255 / .2); --shadow: 0 1px 2px rgb(0 0 0 / .3), 0 10px 30px rgb(0 0 0 / .4); --hover: rgb(255 255 255 / .045);
     --updown: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 12 16' fill='none' stroke='%23a9a9b1' stroke-width='1.8' stroke-linecap='round' stroke-linejoin='round'%3E%3Cpath d='m3 6 3-3 3 3M3 10l3 3 3-3'/%3E%3C/svg%3E");
     --glass-icon: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 24 24' fill='none' stroke='%23a9a9b1' stroke-width='1.8' stroke-linecap='round' stroke-linejoin='round'%3E%3Ccircle cx='10.5' cy='10.5' r='6.5'/%3E%3Cpath d='m15.500 15.500 5 5'/%3E%3C/svg%3E");
   }
@@ -28,7 +28,7 @@ h1 { font-size: 1.625rem; line-height: 1.2; font-weight: 700; letter-spacing: -.
 h2 { font-size: 1.0625rem; font-weight: 600; }
 .dim { color: var(--dim); }
 a { color: var(--link); }
-svg.i { width: 20px; height: 20px; flex: none; fill: currentColor; }
+svg.i { width: 20px; height: 20px; flex: none; fill: none; stroke: currentColor; stroke-width: 1.6; stroke-linecap: round; stroke-linejoin: round; }
 :focus-visible:not(main) { outline: 3px solid color-mix(in srgb, var(--accent) 60%, transparent); outline-offset: 2px; }
 
 /* shell */
@@ -184,28 +184,3 @@ dialog .actions { display: flex; justify-content: flex-end; gap: 8px; margin-top
 }
 @media (prefers-reduced-motion: reduce) { * { transition: none !important; } }
 @media (prefers-reduced-transparency: reduce) { .side, #toast { background: var(--panel); backdrop-filter: none; } .bar::before { background: var(--bg); backdrop-filter: none; } }
-
-@font-face { font-family: Inter; src: url("fonts/inter.woff2"); font-weight: 100 900; font-display: swap; }
-@font-face { font-family: Newsreader; src: url("fonts/newsreader.woff2"); font-weight: 200 800; font-display: swap; }
-@font-face { font-family: Plex; src: url("fonts/ibm-plex-mono.woff2"); font-weight: 500; font-display: swap; }
-
-body { font-family: Inter, system-ui, sans-serif; }
-.bar h1, .workflow-title, .empty h2 { font: 500 clamp(1.65rem, 3vw, 2.25rem)/1.1 Newsreader, Georgia, serif; letter-spacing: -.035em; padding-top: .14em; }
-.workflow-title { font-size: 1.65rem; margin-top: 10px; }
-.group, th, .flow a::after { font: 500 .71rem/1.5 Plex, monospace; letter-spacing: .075em; text-transform: uppercase; }
-td.num { font: 500 .84rem/1.5 Plex, monospace; }
-.side { background: var(--panel); box-shadow: 0 3px 16px rgb(16 48 40 / .04); }
-.nav { min-height: 41px; font-weight: 500; }
-.nav:not([aria-current]) svg { color: var(--dim); }
-.panel, .flow a { box-shadow: 0 2px 5px rgb(16 48 40 / .04); }
-.auth { background: radial-gradient(ellipse at top, var(--blue-bg), transparent 70%); }
-.auth form { width: min(430px, 100%); padding: clamp(20px, 5vw, 40px); background: var(--panel); border: 1px solid var(--line); border-radius: 24px; box-shadow: var(--shadow); }
-.auth input, .auth button { min-height: 46px; }
-.auth .logo { width: min(222px, 100%); margin-bottom: 8px; }
-@media (min-width: 801px) {
-  .flow { counter-reset: step; }
-  .flow a { position: relative; counter-increment: step; }
-  .flow a::after { content: counter(step, decimal-leading-zero); position: absolute; right: 14px; top: 16px; color: var(--dim); }
-  .flow svg { box-sizing: content-box; padding: 9px; background: var(--blue-bg); border-radius: 12px; margin-bottom: 12px; }
-  .flow a:hover { border-color: var(--link); }
-}
