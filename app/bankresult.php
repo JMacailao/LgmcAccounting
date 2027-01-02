@@ -170,7 +170,11 @@ function build_summary(array $b): string
     $bank = array_column($b['payments'], null, 'doctor_id');
     $head = fn(array $h) => array_map(fn($x) => [$x, 1], $h);
     $num = fn(int $c) => [pesos($c), 3];
-    $rows = [[["PF SUMMARY {$b['code']}", 1]], [], $head(['PF', 'AMOUNT', 'PAID', 'PENDING', 'FAILED', 'NOT PAID YET', 'BALANCE'])];
+    $signed = function (string $label, string $action) use ($b): array {
+        foreach ($b['events'] as $e) if ($e['action'] === $action) return [[$label, 1], [$e['user'], 0], [date('F j, Y, g:i A', strtotime($e['at'])), 0]];
+        return [];
+    };
+    $rows = [[["PF SUMMARY {$b['code']}", 1]], $signed('PREPARED BY', 'sent for approval'), $signed('APPROVED BY', 'approved'), [], $head(['PF', 'AMOUNT', 'PAID', 'PENDING', 'FAILED', 'NOT PAID YET', 'BALANCE'])];
     $total = [];
     foreach ($depts as $name => $s) {
         $rows[] = [[(string) $name, 0], $num(array_sum($s)), ...array_map(fn($k) => $num($s[$k] ?? 0), array_keys($state)), $num(array_sum($s) - ($s['paid'] ?? 0))];

@@ -680,7 +680,11 @@ function summaryFile(b) {
   }
   const num = (c) => [(c / 100).toFixed(2), 3], head = (h) => h.map((x) => [x, 1]), sum = (o) => Object.values(o).reduce((x, y) => x + y, 0), total = {};
   const row = (name, o, style) => [[name, style], num(sum(o)), ...Object.keys(states).map((k) => num(o[k] ?? 0)), num(sum(o) - (o.paid ?? 0))];
-  const rows = [[[`PF SUMMARY ${b.code}`, 1]], [], head(['PF', 'AMOUNT', 'PAID', 'PENDING', 'FAILED', 'NOT PAID YET', 'BALANCE'])];
+  const signed = (label, action) => {
+    const e = b.events.find((x) => x.action === action), part = (o) => new Date(e.at).toLocaleString('en-US', { timeZone: 'Asia/Manila', ...o });
+    return e ? [[label, 1], [e.user, 0], [`${part({ month: 'long', day: 'numeric', year: 'numeric' })}, ${part({ hour: 'numeric', minute: '2-digit' }).replace(/\s/g, ' ')}`, 0]] : [];
+  };
+  const rows = [[[`PF SUMMARY ${b.code}`, 1]], signed('PREPARED BY', 'sent for approval'), signed('APPROVED BY', 'approved'), [], head(['PF', 'AMOUNT', 'PAID', 'PENDING', 'FAILED', 'NOT PAID YET', 'BALANCE'])];
   for (const [name, o] of [...depts].sort(([x], [y]) => x.localeCompare(y))) { rows.push(row(name, o, 0)); for (const k in o) total[k] = (total[k] ?? 0) + o[k]; }
   rows.push(row('TOTAL', total, 1), [], head(['PF', 'DOCTOR', 'AMOUNT', 'STATUS', 'LOCAL REF. NO.', 'DATE', 'DESTINATION BANK', 'DESTINATION ACCOUNT NO.', 'BANK STATUS']));
   for (const l of [...lines.values()].sort((x, y) => x.department.localeCompare(y.department) || x.doctor.localeCompare(y.doctor))) {

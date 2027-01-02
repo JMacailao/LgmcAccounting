@@ -35,6 +35,12 @@ php -S localhost:3000 -t public
 
 Try it with the made-up files in `samples/`: import `doctors.csv` under Doctors, then the APV files.
 
+## Approval
+
+The director signs in and presses Approve. The batch is stamped with that person's name and the server's date and time, which can't be
+typed or changed. The stamp shows on the Director Approval and Summary pages and in the Summary Excel file. Whoever prepared a batch
+can't approve it.
+
 ## Security Bank result
 
 After approval, pay in Security Bank and import its transaction list on the Security Bank page. Each transaction is matched to an

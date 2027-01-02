@@ -121,6 +121,15 @@ td input.num { width: 100px; }
 .sum { display: flex; flex-wrap: wrap; gap: 8px 40px; padding: 16px 18px; }
 .sum dt { color: var(--dim); font-size: .8125rem; } .sum dd { margin: 0; font-size: 1.1875rem; font-weight: 600; font-variant-numeric: tabular-nums; }
 dl { margin: 0; }
+.signs { display: flex; flex-wrap: wrap; align-items: center; justify-content: space-between; gap: 18px 32px; padding: 18px 26px 18px 18px; }
+.signs dl { flex: 1 1 340px; display: grid; grid-template-columns: repeat(auto-fit, minmax(160px, 1fr)); gap: 16px 32px; }
+.signs dt { color: var(--dim); font-size: .8125rem; margin-bottom: 4px; } .signs dd { margin: 0; display: grid; gap: 2px; }
+.signs dd b { font-size: 1.0625rem; font-weight: 600; overflow-wrap: anywhere; } .signs dd span { color: var(--dim); font-size: .8125rem; }
+.stamp { display: grid; justify-items: center; gap: 1px; padding: 9px 20px 10px; border: 2.5px solid var(--green); border-radius: 12px; outline: 1px solid var(--green); outline-offset: -7px; color: var(--green); font-size: .8125rem; font-weight: 600; font-variant-numeric: tabular-nums; transform: rotate(-4deg); }
+.stamp b { font-size: 1.25rem; line-height: 1.25; font-weight: 800; letter-spacing: .01em; }
+.stamp.empty { border: 1.5px dashed color-mix(in srgb, var(--text) 40%, transparent); outline: 0; color: var(--dim); font-weight: 400; text-align: center; transform: none; padding: 14px 20px; }
+.stamp.fresh { animation: stamp .35s cubic-bezier(.2, .9, .3, 1) both; }
+@keyframes stamp { from { opacity: 0; transform: rotate(-4deg) scale(1.7); } }
 
 /* the flow, as in the owner's chart */
 .flow { list-style: none; margin: 0; padding: 0; display: grid; grid-template-columns: repeat(5, minmax(0, 1fr)); gap: 32px; }
@@ -182,5 +191,5 @@ dialog .actions { display: flex; justify-content: flex-end; gap: 8px; margin-top
   input, select, textarea { font-size: 1rem; }
   input[type=checkbox] { min-height: 24px; width: 24px; height: 24px; }
 }
-@media (prefers-reduced-motion: reduce) { * { transition: none !important; } }
+@media (prefers-reduced-motion: reduce) { * { transition: none !important; animation: none !important; } }
 @media (prefers-reduced-transparency: reduce) { .side, #toast { background: var(--panel); backdrop-filter: none; } .bar::before { background: var(--bg); backdrop-filter: none; } }

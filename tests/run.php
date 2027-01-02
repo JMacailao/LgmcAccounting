@@ -173,6 +173,8 @@ $prep('POST', '/bank/import?filename=b.csv&expected=1', $csv([['PN-1', '', pesos
 same(['PN-1'], array_column($prep('GET', "/batches/$id")['doubles'], 'ref'));
 [$head, $xlsx] = $prep('GET', "/batches/$id/summary");
 $out = read_rows($xlsx, 'f.xlsx');
+$sign = array_column(array_slice($out, 1, 4), null, 0);
+same(['A', true], [$sign['APPROVED BY'][1], str_starts_with($sign['APPROVED BY'][2], date('F j, Y, '))]); // who approved, stamped with the date
 $tot = array_values(array_filter($out, fn($r) => ($r[0] ?? '') === 'TOTAL'))[0];
 same([$d['totals']['net'], $cruz['net'] + $sr, $d['totals']['net'] - $cruz['net'] - $sr], [to_centavos($tot[1]), to_centavos($tot[2]), to_centavos($tot[6])]);
 

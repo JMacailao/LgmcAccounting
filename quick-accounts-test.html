@@ -132,6 +132,15 @@ td input.num { width: 100px; }
 .sum { display: flex; flex-wrap: wrap; gap: 8px 40px; padding: 16px 18px; }
 .sum dt { color: var(--dim); font-size: .8125rem; } .sum dd { margin: 0; font-size: 1.1875rem; font-weight: 600; font-variant-numeric: tabular-nums; }
 dl { margin: 0; }
+.signs { display: flex; flex-wrap: wrap; align-items: center; justify-content: space-between; gap: 18px 32px; padding: 18px 26px 18px 18px; }
+.signs dl { flex: 1 1 340px; display: grid; grid-template-columns: repeat(auto-fit, minmax(160px, 1fr)); gap: 16px 32px; }
+.signs dt { color: var(--dim); font-size: .8125rem; margin-bottom: 4px; } .signs dd { margin: 0; display: grid; gap: 2px; }
+.signs dd b { font-size: 1.0625rem; font-weight: 600; overflow-wrap: anywhere; } .signs dd span { color: var(--dim); font-size: .8125rem; }
+.stamp { display: grid; justify-items: center; gap: 1px; padding: 9px 20px 10px; border: 2.5px solid var(--green); border-radius: 12px; outline: 1px solid var(--green); outline-offset: -7px; color: var(--green); font-size: .8125rem; font-weight: 600; font-variant-numeric: tabular-nums; transform: rotate(-4deg); }
+.stamp b { font-size: 1.25rem; line-height: 1.25; font-weight: 800; letter-spacing: .01em; }
+.stamp.empty { border: 1.5px dashed color-mix(in srgb, var(--text) 40%, transparent); outline: 0; color: var(--dim); font-weight: 400; text-align: center; transform: none; padding: 14px 20px; }
+.stamp.fresh { animation: stamp .35s cubic-bezier(.2, .9, .3, 1) both; }
+@keyframes stamp { from { opacity: 0; transform: rotate(-4deg) scale(1.7); } }
 
 /* the flow, as in the owner's chart */
 .flow { list-style: none; margin: 0; padding: 0; display: grid; grid-template-columns: repeat(5, minmax(0, 1fr)); gap: 32px; }
@@ -193,7 +202,7 @@ dialog .actions { display: flex; justify-content: flex-end; gap: 8px; margin-top
   input, select, textarea { font-size: 1rem; }
   input[type=checkbox] { min-height: 24px; width: 24px; height: 24px; }
 }
-@media (prefers-reduced-motion: reduce) { * { transition: none !important; } }
+@media (prefers-reduced-motion: reduce) { * { transition: none !important; animation: none !important; } }
 @media (prefers-reduced-transparency: reduce) { .side, #toast { background: var(--panel); backdrop-filter: none; } .bar::before { background: var(--bg); backdrop-filter: none; } }
 
 :root[data-theme=light] { color-scheme: light;
@@ -903,7 +912,11 @@ function summaryFile(b) {
   }
   const num = (c) => [(c / 100).toFixed(2), 3], head = (h) => h.map((x) => [x, 1]), sum = (o) => Object.values(o).reduce((x, y) => x + y, 0), total = {};
   const row = (name, o, style) => [[name, style], num(sum(o)), ...Object.keys(states).map((k) => num(o[k] ?? 0)), num(sum(o) - (o.paid ?? 0))];
-  const rows = [[[`PF SUMMARY ${b.code}`, 1]], [], head(['PF', 'AMOUNT', 'PAID', 'PENDING', 'FAILED', 'NOT PAID YET', 'BALANCE'])];
+  const signed = (label, action) => {
+    const e = b.events.find((x) => x.action === action), part = (o) => new Date(e.at).toLocaleString('en-US', { timeZone: 'Asia/Manila', ...o });
+    return e ? [[label, 1], [e.user, 0], [`${part({ month: 'long', day: 'numeric', year: 'numeric' })}, ${part({ hour: 'numeric', minute: '2-digit' }).replace(/\s/g, ' ')}`, 0]] : [];
+  };
+  const rows = [[[`PF SUMMARY ${b.code}`, 1]], signed('PREPARED BY', 'sent for approval'), signed('APPROVED BY', 'approved'), [], head(['PF', 'AMOUNT', 'PAID', 'PENDING', 'FAILED', 'NOT PAID YET', 'BALANCE'])];
   for (const [name, o] of [...depts].sort(([x], [y]) => x.localeCompare(y))) { rows.push(row(name, o, 0)); for (const k in o) total[k] = (total[k] ?? 0) + o[k]; }
   rows.push(row('TOTAL', total, 1), [], head(['PF', 'DOCTOR', 'AMOUNT', 'STATUS', 'LOCAL REF. NO.', 'DATE', 'DESTINATION BANK', 'DESTINATION ACCOUNT NO.', 'BANK STATUS']));
   for (const l of [...lines.values()].sort((x, y) => x.department.localeCompare(y.department) || x.doctor.localeCompare(y.doctor))) {
@@ -1134,7 +1147,7 @@ const icons = {
 const logo = new Safe(`<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 590 100" class="logo" role="img" aria-label="Quick Accounts"><path d="M34.71 76.80A27 27 0 1 1 60.64 35.29" fill="none" stroke="currentColor" stroke-width="10.5"/><path d="M42 60 53 71 80 39" fill="none" stroke="var(--logo)" stroke-width="10.5" stroke-linecap="round" stroke-linejoin="round"/><path fill="currentColor" d="M106.33 77.94Q101.65 77.94 98.41 76.06Q95.18 74.19 93.46 70.25Q91.74 66.31 91.74 60.07V38H102.04V57.97Q102.04 61.87 102.94 64.09Q103.83 66.31 105.51 67.29Q107.19 68.26 109.29 68.26Q113.35 68.34 115.46 65.81Q117.56 63.27 117.56 58.44V38H127.86V77H118.19L117.8 71.7Q115.85 74.66 112.92 76.3Q110 77.94 106.33 77.94ZM136.17 77V38H146.47V77ZM141.32 31.68Q138.98 31.68 137.19 29.93Q135.39 28.17 135.39 25.75Q135.39 23.34 137.19 21.58Q138.98 19.83 141.32 19.83Q143.74 19.83 145.49 21.58Q147.25 23.34 147.25 25.75Q147.25 28.17 145.49 29.93Q143.74 31.68 141.32 31.68ZM173.58 77.94Q167.5 77.94 162.74 75.32Q157.98 72.71 155.33 68.07Q152.68 63.43 152.68 57.5Q152.68 51.49 155.33 46.89Q157.98 42.29 162.66 39.68Q167.34 37.06 173.43 37.06Q179.28 37.06 184.11 39.95Q188.95 42.84 191.13 48.3L181.46 51.73Q180.37 49.47 178.07 48.1Q175.77 46.74 172.96 46.74Q170.07 46.74 167.89 48.1Q165.71 49.47 164.46 51.88Q163.21 54.3 163.21 57.5Q163.21 60.7 164.46 63.08Q165.71 65.46 167.97 66.86Q170.23 68.26 173.12 68.26Q175.92 68.26 178.22 66.78Q180.53 65.3 181.62 62.88L191.37 66.31Q189.11 71.85 184.31 74.89Q179.51 77.94 173.58 77.94ZM196.17 77V22.4H206.47V52.51L219.81 38H232.05L217.31 54.46L233.22 77H221.13L210.76 61.87L206.47 66.55V77ZM250.48 77 272.01 22.4H283.4L304.92 77H293.61L288.93 64.99H266.47L261.79 77ZM269.98 55.55H285.42L277.7 35.74ZM326.73 77.94Q320.65 77.94 315.89 75.32Q311.13 72.71 308.48 68.07Q305.83 63.43 305.83 57.5Q305.83 51.49 308.48 46.89Q311.13 42.29 315.81 39.68Q320.49 37.06 326.58 37.06Q332.43 37.06 337.26 39.95Q342.1 42.84 344.28 48.3L334.61 51.73Q333.52 49.47 331.22 48.1Q328.92 46.74 326.11 46.74Q323.22 46.74 321.04 48.1Q318.86 49.47 317.61 51.88Q316.36 54.3 316.36 57.5Q316.36 60.7 317.61 63.08Q318.86 65.46 321.12 66.86Q323.38 68.26 326.27 68.26Q329.07 68.26 331.37 66.78Q333.68 65.3 334.77 62.88L344.52 66.31Q342.26 71.85 337.46 74.89Q332.66 77.94 326.73 77.94ZM368.12 77.94Q362.04 77.94 357.28 75.32Q352.52 72.71 349.87 68.07Q347.22 63.43 347.22 57.5Q347.22 51.49 349.87 46.89Q352.52 42.29 357.2 39.68Q361.88 37.06 367.97 37.06Q373.82 37.06 378.65 39.95Q383.49 42.84 385.67 48.3L376 51.73Q374.91 49.47 372.61 48.1Q370.31 46.74 367.5 46.74Q364.61 46.74 362.43 48.1Q360.24 49.47 359 51.88Q357.75 54.3 357.75 57.5Q357.75 60.7 359 63.08Q360.24 65.46 362.51 66.86Q364.77 68.26 367.65 68.26Q370.46 68.26 372.76 66.78Q375.06 65.3 376.16 62.88L385.91 66.31Q383.64 71.85 378.85 74.89Q374.05 77.94 368.12 77.94ZM409.04 77.94Q403.11 77.94 398.47 75.32Q393.83 72.71 391.22 68.11Q388.61 63.51 388.61 57.5Q388.61 51.49 391.18 46.89Q393.75 42.29 398.36 39.68Q402.96 37.06 408.89 37.06Q414.89 37.06 419.49 39.68Q424.1 42.29 426.67 46.89Q429.24 51.49 429.24 57.5Q429.24 63.51 426.67 68.11Q424.1 72.71 419.53 75.32Q414.97 77.94 409.04 77.94ZM409.04 68.42Q411.93 68.42 414.11 67.02Q416.3 65.61 417.5 63.16Q418.71 60.7 418.71 57.5Q418.71 54.3 417.47 51.84Q416.22 49.39 413.99 47.98Q411.77 46.58 408.89 46.58Q406.08 46.58 403.85 47.98Q401.63 49.39 400.38 51.84Q399.14 54.3 399.14 57.5Q399.14 60.7 400.38 63.16Q401.63 65.61 403.89 67.02Q406.16 68.42 409.04 68.42ZM448.71 77.94Q444.03 77.94 440.8 76.06Q437.56 74.19 435.84 70.25Q434.13 66.31 434.13 60.07V38H444.42V57.97Q444.42 61.87 445.32 64.09Q446.22 66.31 447.89 67.29Q449.57 68.26 451.68 68.26Q455.73 68.34 457.84 65.81Q459.95 63.27 459.95 58.44V38H470.24V77H460.57L460.18 71.7Q458.23 74.66 455.3 76.3Q452.38 77.94 448.71 77.94ZM477.93 77V38H487.61L488.07 43.3Q489.95 40.26 492.87 38.66Q495.8 37.06 499.54 37.06Q504.14 37.06 507.42 38.94Q510.69 40.81 512.41 44.75Q514.13 48.69 514.05 54.93V77H503.75V57.03Q503.75 53.05 502.85 50.87Q501.96 48.69 500.32 47.71Q498.68 46.74 496.5 46.74Q492.52 46.66 490.37 49.15Q488.23 51.65 488.23 56.56V77ZM537.11 77.94Q530.63 77.94 527.32 74.74Q524 71.54 524 65.61V46.74H517.68V38H524V25.83H534.3V38H544.05V46.74H534.3V63.35Q534.3 65.85 535.39 67.13Q536.48 68.42 538.59 68.42Q539.37 68.42 540.3 68.07Q541.24 67.72 542.25 67.02L545.84 74.74Q543.97 76.14 541.67 77.04Q539.37 77.94 537.11 77.94ZM565.78 77.94Q562.04 77.94 558.76 76.81Q555.48 75.67 552.99 73.53Q550.49 71.38 549.09 68.26L557.9 64.21Q559.07 66.08 561.1 67.44Q563.13 68.81 565.78 68.81Q568.35 68.81 569.76 68.07Q571.16 67.33 571.16 65.92Q571.16 64.52 570.03 63.86Q568.9 63.19 566.95 62.73L563.36 61.79Q557.75 60.31 554.51 57.07Q551.27 53.83 551.27 49.62Q551.27 43.62 555.13 40.34Q558.99 37.06 566.09 37.06Q569.76 37.06 572.92 38.16Q576.08 39.25 578.34 41.2Q580.6 43.15 581.46 45.72L572.96 49.62Q572.41 48.06 570.3 47.09Q568.2 46.11 566.09 46.11Q563.99 46.11 562.85 47.01Q561.72 47.91 561.72 49.47Q561.72 50.48 562.82 51.14Q563.91 51.81 565.94 52.27L571.01 53.52Q574.83 54.46 577.13 56.52Q579.43 58.59 580.48 61.13Q581.54 63.66 581.54 66.08Q581.54 69.59 579.47 72.28Q577.4 74.97 573.85 76.45Q570.3 77.94 565.78 77.94Z"/></svg>`);
 const icon = (n) => new Safe(`<svg class="i" viewBox="0 0 24 24" aria-hidden="true">${icons[n]}</svg>`);
 
-let user = null, renderId = 0;
+let user = null, renderId = 0, stamped = 0;
 const local = window.qaLocal; // set only in the browser-only test version (demo/)
 const canPrepare = () => user.role !== 'approver', canApprove = () => user.role !== 'preparer';
 
@@ -1252,6 +1265,16 @@ const badge = (s) => html`<span class="badge ${STATUS[s][1]}">${STATUS[s][0]}</s
 const empty = (title, text, action) => html`<div class="panel empty"><h2>${title}</h2><p>${text}</p>${action}</div>`;
 const importBtn = () => canPrepare() && html`<a class="btn primary" href="#import">Import APV</a>`;
 const summary = (t) => html`<dl class="panel sum">${[['PF amount', t.gross], ['Withholding tax', t.tax], ['Other deductions', t.deductions], ['Net to pay', t.net]].map(([k, v]) => html`<div><dt>${k}</dt><dd>${v == null ? '–' : `₱${money(v)}`}</dd></div>`)}</dl>`;
+/** Who prepared and who approved, with the time the server recorded when Approve was pressed. */
+const signedAt = (s, o) => new Date(s).toLocaleString('en-PH', { timeZone: 'Asia/Manila', ...o });
+const longDay = (s) => signedAt(s, { month: 'long', day: 'numeric', year: 'numeric' }), clock = (s) => signedAt(s, { hour: 'numeric', minute: '2-digit' });
+const signer = (b, action) => b.events.find((e) => e.action === action);
+const person = (label, e, none) => html`<div><dt>${label}</dt><dd>${e ? html`<b>${e.user}</b><span>${longDay(e.at)}, ${clock(e.at)}</span>` : html`<span>${none}</span>`}</dd></div>`;
+function signatures(b) {
+  const ok = b.status === 'approved' && signer(b, 'approved');
+  return html`<section class="panel signs" aria-label="Approval"><dl>${person('Prepared by', signer(b, 'sent for approval') ?? signer(b, 'generated') ?? signer(b, 'created'), '–')}${person('Approved by', ok, b.can_approve ? `${user.name}, when you approve` : 'Waiting for the director')}</dl>
+    ${ok ? html`<div class="stamp" aria-hidden="true"><b>Approved</b><span>${longDay(ok.at)}</span><span>${clock(ok.at)}</span></div>` : html`<div class="stamp empty" aria-hidden="true"><span>Date is stamped<br>on approval</span></div>`}</section>`;
+}
 const history = (events) => html`<section class="panel"><header><h2>History</h2></header><ul class="log">${events.map((e) => html`<li><span>${e.action[0].toUpperCase() + e.action.slice(1)} by ${e.user}${e.detail && html` <span class="dim">· ${e.detail}</span>`}</span><span class="dim nowrap">${when(e.at)}</span></li>`)}</ul></section>`;
 const paymentTable = (b) => html`<section class="panel"><header><h2>Payments</h2><span class="dim">${plural(b.payments.length, 'doctor')}</span></header><div class="scroll"><table>
   <thead><tr><th class="who">Doctor<th>Account number<th>Bank<th>Account name<th class="num">PF amount<th class="num">Tax<th class="num">Deductions<th class="num">Net</tr></thead>
@@ -1387,14 +1410,15 @@ const pages = {
     return () => {
       const wait = b.status === 'generated';
       page('Director Approval', html`<div class="row"><h2>${b.code}</h2>${badge(b.status)}</div>
-        ${b.status === 'approved' && html`<div class="note green"><b>Approved</b><span>Pay the doctors in Security Bank, then import the bank’s result.</span></div>`}${returnedNote(b)}
+        ${returnedNote(b)}
         ${b.status === 'draft' && html`<div class="note">This batch isn’t ready for approval. Send it from Auto Compute first.</div>`}
         ${wait && !b.can_approve && html`<div class="note">${canApprove() ? 'You helped prepare this batch, so someone else needs to approve it.' : 'Waiting for the director. Your account prepares batches and can’t approve them.'}</div>`}
-        ${summary(b.totals)}${paymentTable(b)}
+        ${(wait || b.status === 'approved') && signatures(b)}${summary(b.totals)}${paymentTable(b)}
         <section class="panel"><header><h2>Doctors and patients</h2><span class="dim">${plural(b.apvs.length, 'APV')}</span></header>${apvTable(b, false)}</section>${history(b.events)}`,
       html`${picker}${wait && canApprove() && html`<button id="ret">Return</button>`}${b.can_approve && html`<button class="primary" id="ok">Approve</button>`}${b.status === 'approved' && html`<a class="btn primary" href="#bank-${b.id}">Go to Security Bank</a>`}`);
+      if (stamped === b.id) { stamped = 0; $('.stamp').classList.add('fresh'); }
       const ok = $('#ok'), ret = $('#ret');
-      if (ok) ok.onclick = () => sheet({ title: `Approve ${b.code}?`, body: html`<p>₱${money(b.totals.net)} to ${plural(b.payments.length, 'doctor')}. The batch can’t be changed after approval.</p>`, action: 'Approve', submit: async () => { await api('POST', `/batches/${b.id}/approve`, { revision: b.revision }); toast('Batch approved'); stay(); } });
+      if (ok) ok.onclick = () => sheet({ title: `Approve ${b.code}?`, body: html`<p>₱${money(b.totals.net)} to ${plural(b.payments.length, 'doctor')}. The batch can’t be changed after approval.</p><p>It will be stamped with your name, <b>${user.name}</b>, and today’s date and time.</p>`, action: 'Approve', submit: async () => { await api('POST', `/batches/${b.id}/approve`, { revision: b.revision }); stamped = b.id; stay(); toast('Approved and stamped'); } });
       if (ret) ret.onclick = () => sheet({ title: `Return ${b.code}?`, body: html`<label class="f">What needs to change?<textarea name="reason" rows="3" maxlength="500" required></textarea></label>`, action: 'Return', submit: async (v) => { await api('POST', `/batches/${b.id}/return`, { ...v, revision: b.revision }); toast('Batch returned to the preparer'); stay(); } });
       const stay = () => { if (location.hash === `#approval-${b.id}`) route(); else location.hash = `#approval-${b.id}`; };
     };
@@ -1405,7 +1429,7 @@ const pages = {
     if (!b || b.status !== 'approved') return () => page('Security Bank', empty('Nothing to pay yet', 'Batches appear here after the director approves them.', html`<a class="btn" href="#approval">Open Director Approval</a>`), picker);
     return () => {
       const rows = payLines(b), left = b.totals.net - b.bank.paid;
-      page('Security Bank', html`<div class="row"><h2>${b.code}</h2>${left ? badge(b.status) : html`<span class="badge green">Paid</span>`}</div>
+      page('Security Bank', html`<div class="row"><h2>${b.code}</h2>${left ? badge(b.status) : html`<span class="badge green">Paid</span>`}<span class="dim">Approved by ${signer(b, 'approved').user}, ${longDay(signer(b, 'approved').at)}</span></div>
         ${left > 0 && html`<div class="note"><b>Pay these by hand in Security Bank, then import its result</b><span>Send one payment per line, or one total per doctor. The result is matched by account number and amount, so pay the exact amounts shown.</span></div>`}${doublesNote(b)}
         ${bankTotals(b)}
         ${canPrepare() && html`<section class="panel pad"><div class="row between"><div><h2>Security Bank result</h2><p class="dim">The bank’s transaction list with Local Ref. No., Amount, Destination Account No., Date Created and Status</p></div>
@@ -1431,7 +1455,7 @@ const pages = {
       for (const a of b.apvs) { const d = by.get(a.department) ?? by.set(a.department, { all: 0, paid: 0, pending: 0, failed: 0, unpaid: 0 }).get(a.department); d.all += a.net; d[a.pay_state || 'unpaid'] += a.net; }
       const cells = (d) => html`<td class="num">${money(d.all)}<td class="num">${money(d.paid)}<td class="num">${money(d.pending)}<td class="num">${money(d.failed)}<td class="num">${money(d.unpaid)}<td class="num">${money(d.all - d.paid)}`;
       const rows = payLines(b), open = rows.filter((r) => r.state !== 'paid');
-      page('Summary', html`<div class="row"><h2>${b.code}</h2>${b.bank.paid === b.totals.net ? html`<span class="badge green">Paid</span>` : html`<span class="badge orange">₱${money(b.totals.net - b.bank.paid)} balance</span>`}</div>${doublesNote(b)}${bankTotals(b)}
+      page('Summary', html`<div class="row"><h2>${b.code}</h2>${b.bank.paid === b.totals.net ? html`<span class="badge green">Paid</span>` : html`<span class="badge orange">₱${money(b.totals.net - b.bank.paid)} balance</span>`}</div>${doublesNote(b)}${bankTotals(b)}${signatures(b)}
         <section class="panel"><header><h2>By department</h2></header><div class="scroll"><table><thead><tr><th>PF<th class="num">Amount<th class="num">Paid<th class="num">Pending<th class="num">Failed<th class="num">Not paid yet<th class="num">Balance</tr></thead>
           <tbody>${[...by].sort(([x], [y]) => x.localeCompare(y)).map(([n, d]) => html`<tr><td>${n}${cells(d)}</tr>`)}</tbody><tfoot><tr><td>Total${cells({ all: b.totals.net, ...b.bank })}</tr></tfoot></table></div></section>
         ${open.length > 0 && html`<section class="panel"><header><h2>Still to settle</h2><span class="dim">${plural(open.length, 'line')}</span></header>${payTable(open)}</section>`}
