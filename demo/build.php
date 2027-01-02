@@ -11,6 +11,10 @@ $local = str_replace('/*SAMPLES*/{}', json_encode($samples, JSON_HEX_TAG | JSON_
 if ($n !== 1) exit("Sample marker missing\n");
 // The page's viewer can force light or dark, so repeat each palette for that.
 $css = $read('public/app.css');
+foreach (['inter', 'newsreader', 'ibm-plex-mono'] as $font) {
+    $file = "fonts/$font.woff2";
+    $css = str_replace($file, 'data:font/woff2;base64,' . base64_encode($read("public/$file")), $css);
+}
 preg_match('/^:root \{(.*?)^\}/ms', $css, $light);
 preg_match('/prefers-color-scheme: dark\) \{\s*:root \{(.*?)\}/s', $css, $dark);
 $css .= "\n:root[data-theme=light] { color-scheme: light;{$light[1]}}\n:root[data-theme=dark] { color-scheme: dark;{$dark[1]}}\n";
