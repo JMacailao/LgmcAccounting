@@ -4,31 +4,36 @@
 <meta charset="utf-8">
 <title>Quick Accounts</title>
 <meta name="claude:search" content="Test version of an accounting app for paying doctors' professional fees. A person imports department APV files, sees tax and net pay computed, generates a Security Bank Excel file and approves the batch. Side navigation bar, tables and forms in a clean macOS style. Uses made-up sample data kept in the browser.">
-<meta name="viewport" content="width=device-width, initial-scale=1">
+<meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
 <meta name="color-scheme" content="light dark">
 <link rel="icon" href="data:image/svg+xml;base64,PHN2ZyB4bWxucz0iaHR0cDovL3d3dy53My5vcmcvMjAwMC9zdmciIHZpZXdCb3g9IjAgMCA2NCA2NCI+PHJlY3Qgd2lkdGg9IjY0IiBoZWlnaHQ9IjY0IiByeD0iMTUiIGZpbGw9IiMwMDcxZTMiLz48ZyBmaWxsPSJub25lIiBzdHJva2U9IiNmZmYiIHN0cm9rZS13aWR0aD0iNC41IiBzdHJva2UtbGluZWNhcD0icm91bmQiIHN0cm9rZS1saW5lam9pbj0icm91bmQiPjxwYXRoIGQ9Ik0xOCAxNGgyMGw5IDl2MjdIMTh6Ii8+PHBhdGggZD0ibTI1IDM2IDYgNiAxMC0xMiIvPjwvZz48L3N2Zz4K">
 <!-- Built by demo/build.php. Change public/ or demo/local.js instead of this file. -->
 <style>
 :root {
-  --bg: #f5f5f7; --panel: #fff; --sidebar: rgb(232 232 237 / .78); --text: #1d1d1f; --dim: #62626a; --line: rgb(0 0 0 / .12);
+  --bg: #f5f5f7; --panel: #fff; --glass: rgb(255 255 255 / .72); --text: #1d1d1f; --dim: #62626a; --line: rgb(0 0 0 / .12);
   --fill: rgb(0 0 0 / .055); --fill-2: rgb(0 0 0 / .09); --accent: #0071e3; --accent-hover: #0064ca; --link: #0062c4;
   --red: #c41e16; --red-bg: rgb(255 59 48 / .1); --green: #1b6e33; --green-bg: rgb(52 199 89 / .16);
   --orange: #8f4700; --orange-bg: rgb(255 149 0 / .15); --blue-bg: rgb(0 113 227 / .11);
-  --radius: 12px;
+  --radius: 16px; --shadow: 0 1px 2px rgb(0 0 0 / .05), 0 8px 28px rgb(0 0 0 / .09); --hover: rgb(0 0 0 / .035);
+  color-scheme: light dark;
+  --updown: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 12 16' fill='none' stroke='%2362626a' stroke-width='1.8' stroke-linecap='round' stroke-linejoin='round'%3E%3Cpath d='m3 6 3-3 3 3M3 10l3 3 3-3'/%3E%3C/svg%3E");
+  --glass-icon: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 24 24' fill='none' stroke='%2362626a' stroke-width='1.8' stroke-linecap='round' stroke-linejoin='round'%3E%3Ccircle cx='10.5' cy='10.5' r='6.5'/%3E%3Cpath d='m15.500 15.500 5 5'/%3E%3C/svg%3E");
 }
 @media (prefers-color-scheme: dark) {
   :root {
-    --bg: #1c1c1e; --panel: #2a2a2c; --sidebar: rgb(44 44 48 / .78); --text: #f5f5f7; --dim: #a9a9b1; --line: rgb(255 255 255 / .14);
+    --bg: #1c1c1e; --panel: #2a2a2c; --glass: rgb(50 50 54 / .72); --text: #f5f5f7; --dim: #a9a9b1; --line: rgb(255 255 255 / .14);
     --fill: rgb(255 255 255 / .08); --fill-2: rgb(255 255 255 / .14); --link: #5eb0ff;
     --red: #ff8078; --red-bg: rgb(255 69 58 / .16); --green: #5fdb7f; --green-bg: rgb(48 209 88 / .16);
-    --orange: #ffb340; --orange-bg: rgb(255 159 10 / .16); --blue-bg: rgb(10 132 255 / .2);
+    --orange: #ffb340; --orange-bg: rgb(255 159 10 / .16); --blue-bg: rgb(10 132 255 / .2); --shadow: 0 1px 2px rgb(0 0 0 / .3), 0 10px 30px rgb(0 0 0 / .4); --hover: rgb(255 255 255 / .045);
+    --updown: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 12 16' fill='none' stroke='%23a9a9b1' stroke-width='1.8' stroke-linecap='round' stroke-linejoin='round'%3E%3Cpath d='m3 6 3-3 3 3M3 10l3 3 3-3'/%3E%3C/svg%3E");
+    --glass-icon: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 24 24' fill='none' stroke='%23a9a9b1' stroke-width='1.8' stroke-linecap='round' stroke-linejoin='round'%3E%3Ccircle cx='10.5' cy='10.5' r='6.5'/%3E%3Cpath d='m15.500 15.500 5 5'/%3E%3C/svg%3E");
   }
 }
-@media (prefers-contrast: more) { :root { --line: currentColor; --dim: var(--text); } }
+@media (prefers-contrast: more) { :root { --glass: var(--panel); --line: currentColor; --dim: var(--text); } }
 * { box-sizing: border-box; }
 [hidden] { display: none !important; }
 html { -webkit-text-size-adjust: 100%; }
-body { margin: 0; background: var(--bg); color: var(--text); font: 400 .875rem/1.45 -apple-system, BlinkMacSystemFont, "SF Pro Text", "Segoe UI", Roboto, "Helvetica Neue", Arial, sans-serif; }
+body { margin: 0; background: var(--bg); color: var(--text); font: 400 .875rem/1.45 -apple-system, BlinkMacSystemFont, "SF Pro Text", "Segoe UI Variable Text", "Segoe UI", Inter, Roboto, "Helvetica Neue", Arial, sans-serif; }
 h1, h2, h3, p { margin: 0; }
 h1 { font-size: 1.625rem; line-height: 1.2; font-weight: 700; letter-spacing: -.012em; }
 h2 { font-size: 1.0625rem; font-weight: 600; }
@@ -38,14 +43,14 @@ svg.i { width: 20px; height: 20px; flex: none; fill: none; stroke: currentColor;
 :focus-visible { outline: 3px solid color-mix(in srgb, var(--accent) 60%, transparent); outline-offset: 2px; }
 
 /* shell */
-.shell { display: grid; grid-template-columns: 244px minmax(0, 1fr); min-height: 100dvh; }
+.shell { display: grid; grid-template-columns: 256px minmax(0, 1fr); min-height: 100dvh; }
 .shell.closed { grid-template-columns: minmax(0, 1fr); }
 .shell.closed .side { display: none; }
-.side { position: sticky; top: 0; height: 100dvh; display: flex; flex-direction: column; gap: 2px; padding: 16px 10px 12px; background: var(--sidebar); border-right: 1px solid var(--line); overflow-y: auto; z-index: 20; }
+.side { position: sticky; top: 8px; height: calc(100dvh - 16px); margin: 8px 0 8px 8px; display: flex; flex-direction: column; gap: 2px; padding: 16px 10px 12px; background: var(--glass); backdrop-filter: blur(30px) saturate(1.8); border: 1px solid var(--line); border-radius: 20px; box-shadow: var(--shadow); overflow-y: auto; z-index: 20; }
 .brand { display: flex; align-items: center; gap: 10px; padding: 0 8px 16px; font-size: 1rem; font-weight: 600; }
 .brand img { width: 30px; height: 30px; }
 .group { padding: 14px 10px 4px; font-size: .75rem; font-weight: 600; color: var(--dim); }
-.nav { display: flex; align-items: center; gap: 10px; min-height: 36px; padding: 6px 10px; border-radius: 8px; color: var(--text); text-decoration: none; }
+.nav { display: flex; align-items: center; gap: 10px; min-height: 36px; padding: 6px 10px; border-radius: 10px; color: var(--text); text-decoration: none; }
 .nav svg { color: var(--link); }
 .nav:hover { background: var(--fill); }
 .nav[aria-current] { background: var(--accent); color: #fff; }
@@ -56,13 +61,16 @@ svg.i { width: 20px; height: 20px; flex: none; fill: none; stroke: currentColor;
 .me.test { display: grid; gap: 10px; justify-content: stretch; font-size: .8125rem; }
 .me div { min-width: 0; overflow-wrap: anywhere; }
 main { min-width: 0; padding: 0 28px 48px; outline: none; }
-.bar { position: sticky; top: 0; z-index: 10; display: flex; align-items: center; gap: 12px; flex-wrap: wrap; margin: 0 -28px 20px; padding: 14px 28px; background: color-mix(in srgb, var(--bg) 84%, transparent); backdrop-filter: blur(20px) saturate(1.6); border-bottom: 1px solid var(--line); }
+.bar { position: sticky; top: 0; z-index: 10; display: flex; align-items: center; gap: 12px; flex-wrap: wrap; margin: 0 -28px 20px; padding: 14px 28px; }
+/* The toolbar's material appears only once content scrolls beneath it. */
+.bar::before { content: ""; position: absolute; inset: 0; z-index: -1; background: color-mix(in srgb, var(--bg) 80%, transparent); backdrop-filter: blur(20px) saturate(1.6); border-bottom: 1px solid var(--line); opacity: 0; transition: opacity .2s; }
+.scrolled .bar::before { opacity: 1; }
 .bar .end { margin-left: auto; display: flex; gap: 8px; flex-wrap: wrap; align-items: center; }
 .scrim { display: none; }
 .stack { display: grid; gap: 20px; max-width: 1180px; grid-template-columns: minmax(0, 1fr); }
 
 /* controls */
-button, .btn { font: inherit; font-weight: 500; display: inline-flex; align-items: center; justify-content: center; gap: 6px; min-height: 34px; padding: 5px 14px; border: 0; border-radius: 8px; background: var(--fill-2); color: var(--text); cursor: pointer; text-decoration: none; }
+button, .btn { font: inherit; font-weight: 500; display: inline-flex; align-items: center; justify-content: center; gap: 6px; min-height: 34px; padding: 5px 16px; border: 0; border-radius: 999px; background: var(--fill-2); color: var(--text); cursor: pointer; text-decoration: none; }
 button:hover, .btn:hover { background: color-mix(in srgb, var(--fill-2), var(--text) 8%); }
 button:active, .btn:active { opacity: .75; }
 .primary { background: var(--accent); color: #fff; }
@@ -72,10 +80,14 @@ button:active, .btn:active { opacity: .75; }
 .plain.danger { color: var(--red); }
 summary { padding: 14px 18px; font-weight: 500; cursor: pointer; }
 .icon { width: 34px; padding: 0; background: none; }
-button:disabled { opacity: .45; cursor: default; }
-input, select, textarea { font: inherit; color: var(--text); background: var(--panel); border: 1px solid color-mix(in srgb, var(--text) 48%, transparent); border-radius: 8px; min-height: 34px; padding: 5px 10px; width: 100%; }
+button:disabled { opacity: .45; cursor: default; pointer-events: none; }
+.remove { width: 32px; min-height: 32px; padding: 0; background: none; color: var(--red); }
+.more { color: var(--dim); }
+input, select, textarea { font: inherit; color: var(--text); background: var(--panel); border: 1px solid color-mix(in srgb, var(--text) 48%, transparent); border-radius: 10px; min-height: 34px; padding: 5px 10px; width: 100%; }
 input[type=checkbox] { width: 18px; min-height: 18px; height: 18px; accent-color: var(--accent); margin: 0; }
-.bar select { width: auto; max-width: 260px; }
+select { appearance: none; padding-right: 30px; text-overflow: ellipsis; cursor: pointer; background: var(--panel) var(--updown) right 9px center / 12px 16px no-repeat; }
+input[type=search] { appearance: none; border-radius: 999px; padding-left: 36px; background: var(--panel) var(--glass-icon) 12px center / 16px no-repeat; }
+.bar select { border-radius: 999px; padding-left: 14px; width: auto; max-width: 260px; }
 label.f { display: grid; gap: 5px; font-weight: 500; align-content: start; }
 label.f small { font-weight: 400; color: var(--dim); font-size: .8125rem; }
 label.c { display: flex; align-items: center; gap: 8px; }
@@ -90,14 +102,16 @@ label.c { display: flex; align-items: center; gap: 8px; }
 .scroll { overflow-x: auto; }
 table { width: 100%; border-collapse: collapse; }
 th { text-align: left; font-size: .75rem; font-weight: 600; color: var(--dim); white-space: nowrap; }
-th, td { padding: 9px 12px; border-bottom: 1px solid var(--line); vertical-align: middle; }
+th, td { padding: 9px 10px; border-bottom: 1px solid var(--line); vertical-align: middle; }
 th:first-child, td:first-child { padding-left: 18px; }
 th:last-child, td:last-child { padding-right: 18px; }
 tbody tr:last-child td { border-bottom: 0; }
 tfoot td { font-weight: 600; border-top: 1px solid var(--line); border-bottom: 0; }
+@media (hover: hover) { tbody tr:not(.grp):hover td { background: var(--hover); } }
+.who { min-width: 130px; }
 .num { text-align: right; font-variant-numeric: tabular-nums; white-space: nowrap; }
 .nowrap { white-space: nowrap; }
-td input.num { width: 116px; }
+td input.num { width: 100px; }
 .grp th, .grp td { background: var(--fill); font-weight: 600; }
 .grp th { font-size: .875rem; color: var(--text); white-space: normal; }
 .grp th span { font-weight: 400; }
@@ -107,8 +121,11 @@ td input.num { width: 116px; }
 .badge { display: inline-flex; align-items: center; border-radius: 6px; padding: 2px 8px; font-size: .75rem; font-weight: 600; background: var(--fill-2); white-space: nowrap; }
 .badge.red { background: var(--red-bg); color: var(--red); } .badge.green { background: var(--green-bg); color: var(--green); }
 .badge.orange { background: var(--orange-bg); color: var(--orange); } .badge.blue { background: var(--blue-bg); color: var(--link); }
-.note { padding: 12px 16px; border-radius: var(--radius); background: var(--orange-bg); display: grid; gap: 6px; }
-.note.red { background: var(--red-bg); } .note.green { background: var(--green-bg); }
+.note { position: relative; padding: 13px 16px 13px 46px; border-radius: var(--radius); background: var(--fill); display: grid; gap: 6px; justify-items: start; }
+.note::before { content: ""; position: absolute; left: 15px; top: 12px; width: 21px; height: 21px; background: var(--link); --m: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 24 24' fill='none' stroke='%23000' stroke-width='1.8' stroke-linecap='round' stroke-linejoin='round'%3E%3Ccircle cx='12' cy='12' r='9'/%3E%3Cpath d='M12 11v5M12 7.800v.01'/%3E%3C/svg%3E"); mask: var(--m) center / contain no-repeat; }
+.note.warn { background: var(--orange-bg); } .note.warn::before { background: var(--orange); --m: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 24 24' fill='none' stroke='%23000' stroke-width='1.8' stroke-linecap='round' stroke-linejoin='round'%3E%3Cpath d='M12 4 2.800 20h18.400zM12 10v4.500M12 17.200v.01'/%3E%3C/svg%3E"); }
+.note.red { background: var(--red-bg); } .note.red::before { background: var(--red); --m: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 24 24' fill='none' stroke='%23000' stroke-width='1.8' stroke-linecap='round' stroke-linejoin='round'%3E%3Cpath d='M12 4 2.800 20h18.400zM12 10v4.500M12 17.200v.01'/%3E%3C/svg%3E"); }
+.note.green { background: var(--green-bg); } .note.green::before { background: var(--green); --m: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 24 24' fill='none' stroke='%23000' stroke-width='1.8' stroke-linecap='round' stroke-linejoin='round'%3E%3Ccircle cx='12' cy='12' r='9'/%3E%3Cpath d='m8 12.500 3 3 5.500-6.500'/%3E%3C/svg%3E"); }
 .note ul { margin: 0; padding-left: 18px; }
 .note button.plain { min-height: 0; padding: 0; text-decoration: underline; }
 .sum { display: flex; flex-wrap: wrap; gap: 8px 40px; padding: 16px 18px; }
@@ -121,7 +138,7 @@ dl { margin: 0; }
 .flow li + li::before { content: ""; position: absolute; left: -27px; top: 50%; width: 21px; border-top: 1.5px solid var(--dim); }
 .flow li + li::after { content: ""; position: absolute; left: -13px; top: calc(50% - 3.5px); width: 7px; height: 7px; border: solid var(--dim); border-width: 1.5px 1.5px 0 0; transform: rotate(45deg); }
 .flow a { display: grid; gap: 6px; height: 100%; padding: 16px; background: var(--panel); border: 1px solid var(--line); border-radius: var(--radius); text-decoration: none; color: inherit; align-content: start; }
-.flow a:hover { border-color: var(--accent); }
+.flow a:hover { background: color-mix(in srgb, var(--panel), var(--text) 4%); }
 .flow svg { color: var(--link); width: 24px; height: 24px; }
 .flow b { font-weight: 600; } .flow span { color: var(--dim); font-size: .8125rem; }
 
@@ -134,13 +151,13 @@ dl { margin: 0; }
 .log li { padding: 9px 0; border-bottom: 1px solid var(--line); display: flex; justify-content: space-between; gap: 16px; overflow-wrap: anywhere; }
 .log li:last-child { border: 0; }
 
-dialog { border: 1px solid var(--line); border-radius: 14px; padding: 22px; width: min(480px, calc(100vw - 32px)); max-height: calc(100dvh - 32px); background: var(--panel); color: var(--text); box-shadow: 0 24px 70px rgb(0 0 0 / .35); }
+dialog { border: 1px solid var(--line); border-radius: 24px; padding: 22px; width: min(480px, calc(100vw - 32px)); max-height: calc(100dvh - 32px); background: var(--panel); color: var(--text); box-shadow: 0 24px 70px rgb(0 0 0 / .35); }
 dialog::backdrop { background: rgb(0 0 0 / .32); }
 dialog form { display: grid; gap: 14px; }
 dialog .actions { display: flex; justify-content: flex-end; gap: 8px; margin-top: 4px; }
 .err { color: var(--red); font-weight: 500; }
 .err:empty { display: none; }
-#toast { position: fixed; left: 50%; bottom: 24px; transform: translate(-50%, 16px); opacity: 0; visibility: hidden; background: var(--text); color: var(--bg); padding: 10px 18px; border-radius: 10px; max-width: calc(100vw - 32px); transition: opacity .2s, transform .2s, visibility .2s; z-index: 50; }
+#toast { position: fixed; left: 50%; bottom: 24px; transform: translate(-50%, 16px); opacity: 0; visibility: hidden; background: var(--glass); backdrop-filter: blur(30px) saturate(1.8); color: var(--text); font-weight: 500; border: 1px solid var(--line); box-shadow: var(--shadow); padding: 11px 20px; border-radius: 22px; max-width: calc(100vw - 32px); transition: opacity .2s, transform .2s, visibility .2s; z-index: 50; }
 #toast.on { opacity: 1; visibility: visible; transform: translate(-50%, 0); }
 .auth { min-height: 100dvh; display: grid; place-items: center; padding: 20px; }
 .auth form { width: min(360px, 100%); display: grid; gap: 16px; }
@@ -149,35 +166,50 @@ dialog .actions { display: flex; justify-content: flex-end; gap: 8px; margin-top
 
 @media (max-width: 860px) {
   .shell, .shell.closed { grid-template-columns: minmax(0, 1fr); }
-  .side, .shell.closed .side { display: flex; position: fixed; inset: 0 auto 0 0; width: 270px; background: var(--bg); visibility: hidden; transform: translateX(-100%); transition: transform .25s ease, visibility .25s; }
+  .side, .shell.closed .side { display: flex; position: fixed; inset: 8px auto 8px 8px; margin: 0; height: auto; width: 280px; background: color-mix(in srgb, var(--bg) 92%, transparent); visibility: hidden; transform: translateX(calc(-100% - 16px)); transition: transform .25s ease, visibility .25s; }
   .shell.open .side { visibility: visible; transform: none; }
   .shell.open .scrim { display: block; position: fixed; inset: 0; background: rgb(0 0 0 / .35); z-index: 15; }
-  main { padding: 0 16px 40px; }
-  .bar { margin: 0 -16px 16px; padding: 10px 16px; }
-  .flow { grid-template-columns: 1fr; gap: 26px; }
-  .flow li + li::before { left: 50%; top: -23px; width: 0; height: 18px; border: 0; border-left: 1.5px solid var(--dim); }
-  .flow li + li::after { left: calc(50% - 3px); top: -13px; transform: rotate(135deg); }
+  main { padding: 0 max(16px, env(safe-area-inset-right)) calc(40px + env(safe-area-inset-bottom)) max(16px, env(safe-area-inset-left)); }
+  .bar { margin: 0 -16px 16px; padding: calc(10px + env(safe-area-inset-top)) 16px 10px; }
+  /* Who a row is about stays visible while its numbers scroll sideways. */
+  td:first-child, thead th:first-child, .grp th { position: sticky; left: 0; z-index: 1; background: var(--panel); }
+  .grp th { background: color-mix(in srgb, var(--panel), var(--text) 6%); }
+  @media (hover: hover) { tbody tr:not(.grp):hover td:first-child { background: color-mix(in srgb, var(--panel), var(--text) 4%); } }
+}
+@media (max-width: 700px) {
+  .bar { gap: 8px 12px; } .bar .end { flex: 1 1 auto; justify-content: flex-end; margin: 0; } .bar select { flex: 1 1 200px; max-width: none; }
+  /* The steps become one grouped list. */
+  .flow { grid-template-columns: 1fr; gap: 0; background: var(--panel); border: 1px solid var(--line); border-radius: var(--radius); overflow: hidden; }
+  .flow li + li::before { left: 54px; right: 0; top: 0; width: auto; border-top: 1px solid var(--line); z-index: 1; }
+  .flow li + li::after { display: none; }
+  .flow a { grid-template-columns: 24px minmax(0, 1fr); gap: 1px 14px; padding: 11px 16px; border: 0; border-radius: 0; }
+  .flow svg { grid-row: span 2; align-self: center; }
 }
 @media (pointer: coarse) {
-  button, .btn, input, select, .nav { min-height: 44px; } .icon { width: 44px; }
+  button, .btn, input, select, .nav { min-height: 44px; } .icon, .remove { width: 44px; min-height: 44px; }
   input, select, textarea { font-size: 1rem; }
   input[type=checkbox] { min-height: 24px; width: 24px; height: 24px; }
 }
 @media (prefers-reduced-motion: reduce) { * { transition: none !important; } }
-@media (prefers-reduced-transparency: reduce) { .side, .bar { background: var(--bg); backdrop-filter: none; } }
+@media (prefers-reduced-transparency: reduce) { .side, #toast { background: var(--panel); backdrop-filter: none; } .bar::before { background: var(--bg); backdrop-filter: none; } }
 
 :root[data-theme=light] { color-scheme: light;
-  --bg: #f5f5f7; --panel: #fff; --sidebar: rgb(232 232 237 / .78); --text: #1d1d1f; --dim: #62626a; --line: rgb(0 0 0 / .12);
+  --bg: #f5f5f7; --panel: #fff; --glass: rgb(255 255 255 / .72); --text: #1d1d1f; --dim: #62626a; --line: rgb(0 0 0 / .12);
   --fill: rgb(0 0 0 / .055); --fill-2: rgb(0 0 0 / .09); --accent: #0071e3; --accent-hover: #0064ca; --link: #0062c4;
   --red: #c41e16; --red-bg: rgb(255 59 48 / .1); --green: #1b6e33; --green-bg: rgb(52 199 89 / .16);
   --orange: #8f4700; --orange-bg: rgb(255 149 0 / .15); --blue-bg: rgb(0 113 227 / .11);
-  --radius: 12px;
+  --radius: 16px; --shadow: 0 1px 2px rgb(0 0 0 / .05), 0 8px 28px rgb(0 0 0 / .09); --hover: rgb(0 0 0 / .035);
+  color-scheme: light dark;
+  --updown: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 12 16' fill='none' stroke='%2362626a' stroke-width='1.8' stroke-linecap='round' stroke-linejoin='round'%3E%3Cpath d='m3 6 3-3 3 3M3 10l3 3 3-3'/%3E%3C/svg%3E");
+  --glass-icon: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 24 24' fill='none' stroke='%2362626a' stroke-width='1.8' stroke-linecap='round' stroke-linejoin='round'%3E%3Ccircle cx='10.5' cy='10.5' r='6.5'/%3E%3Cpath d='m15.500 15.500 5 5'/%3E%3C/svg%3E");
 }
 :root[data-theme=dark] { color-scheme: dark;
-    --bg: #1c1c1e; --panel: #2a2a2c; --sidebar: rgb(44 44 48 / .78); --text: #f5f5f7; --dim: #a9a9b1; --line: rgb(255 255 255 / .14);
+    --bg: #1c1c1e; --panel: #2a2a2c; --glass: rgb(50 50 54 / .72); --text: #f5f5f7; --dim: #a9a9b1; --line: rgb(255 255 255 / .14);
     --fill: rgb(255 255 255 / .08); --fill-2: rgb(255 255 255 / .14); --link: #5eb0ff;
     --red: #ff8078; --red-bg: rgb(255 69 58 / .16); --green: #5fdb7f; --green-bg: rgb(48 209 88 / .16);
-    --orange: #ffb340; --orange-bg: rgb(255 159 10 / .16); --blue-bg: rgb(10 132 255 / .2);
+    --orange: #ffb340; --orange-bg: rgb(255 159 10 / .16); --blue-bg: rgb(10 132 255 / .2); --shadow: 0 1px 2px rgb(0 0 0 / .3), 0 10px 30px rgb(0 0 0 / .4); --hover: rgb(255 255 255 / .045);
+    --updown: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 12 16' fill='none' stroke='%23a9a9b1' stroke-width='1.8' stroke-linecap='round' stroke-linejoin='round'%3E%3Cpath d='m3 6 3-3 3 3M3 10l3 3 3-3'/%3E%3C/svg%3E");
+    --glass-icon: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 24 24' fill='none' stroke='%23a9a9b1' stroke-width='1.8' stroke-linecap='round' stroke-linejoin='round'%3E%3Ccircle cx='10.5' cy='10.5' r='6.5'/%3E%3Cpath d='m15.500 15.500 5 5'/%3E%3C/svg%3E");
   }
 </style>
 </head>
@@ -1093,6 +1125,7 @@ const icons = {
   approval: '<circle cx="12" cy="12" r="9"/><path d="m8 12.5 3 3 5.5-6.5"/>',
   doctors: '<circle cx="12" cy="8" r="4"/><path d="M4 20c.8-4 4-6 8-6s7.200 2 8 6"/>',
   options: '<path d="M4 7h9m5 0h2M4 17h2m5 0h9"/><circle cx="15.500" cy="7" r="2.500"/><circle cx="8.500" cy="17" r="2.500"/>',
+  minus: '<circle cx="12" cy="12" r="9"/><path d="M8 12h8"/>',
   side: '<rect x="3" y="4" width="18" height="16" rx="3"/><path d="M9 4v16"/>',
 };
 const icon = (n) => new Safe(`<svg class="i" viewBox="0 0 24 24" aria-hidden="true">${icons[n]}</svg>`);
@@ -1198,6 +1231,7 @@ function syncToggle() {
 }
 function closeSide() { $('.shell')?.classList.remove('open'); syncToggle(); }
 narrow.addEventListener('change', closeSide);
+addEventListener('scroll', () => document.documentElement.classList.toggle('scrolled', scrollY > 6), { passive: true });
 addEventListener('keydown', (e) => { if (e.key === 'Escape' && $('.shell.open')) { closeSide(); $('#toggle').focus(); } });
 
 function page(title, body, actions) {
@@ -1216,7 +1250,7 @@ const importBtn = () => canPrepare() && html`<a class="btn primary" href="#impor
 const summary = (t) => html`<dl class="panel sum">${[['PF amount', t.gross], ['Withholding tax', t.tax], ['Other deductions', t.deductions], ['Net to pay', t.net]].map(([k, v]) => html`<div><dt>${k}</dt><dd>${v == null ? '–' : `₱${money(v)}`}</dd></div>`)}</dl>`;
 const history = (events) => html`<section class="panel"><header><h2>History</h2></header><ul class="log">${events.map((e) => html`<li><span>${e.action[0].toUpperCase() + e.action.slice(1)} by ${e.user}${e.detail && html` <span class="dim">· ${e.detail}</span>`}</span><span class="dim nowrap">${when(e.at)}</span></li>`)}</ul></section>`;
 const paymentTable = (b) => html`<section class="panel"><header><h2>Payments</h2><span class="dim">${plural(b.payments.length, 'doctor')}</span></header><div class="scroll"><table>
-  <thead><tr><th>Doctor<th>Account number<th>Bank<th>Account name<th class="num">PF amount<th class="num">Tax<th class="num">Deductions<th class="num">Net</tr></thead>
+  <thead><tr><th class="who">Doctor<th>Account number<th>Bank<th>Account name<th class="num">PF amount<th class="num">Tax<th class="num">Deductions<th class="num">Net</tr></thead>
   <tbody>${b.payments.map((p) => html`<tr><td>${p.doctor}<td class="nowrap">${p.account_no || html`<span class="badge red">Missing</span>`}<td>${p.bank || html`<span class="badge red">Missing</span>`}<td>${p.account_name}<td class="num">${money(p.gross)}<td class="num">${money(p.tax)}<td class="num">${money(p.deductions)}<td class="num">${money(p.net)}</tr>`)}</tbody>
   <tfoot><tr><td colspan="4">Total<td class="num">${money(b.totals.gross)}<td class="num">${money(b.totals.tax)}<td class="num">${money(b.totals.deductions)}<td class="num">${money(b.totals.net)}</tr></tfoot></table></div></section>`;
 
@@ -1226,7 +1260,7 @@ function apvTable(b, edit) {
   const patients = groups.some((g) => g.apvs.some((a) => a.particulars)); // a monthly summary names none
   return html`<div class="scroll"><table><thead><tr>${patients && html`<th>Patient`}<th>APV number<th>Date<th>Department<th class="num">PF amount<th class="num">Rate<th class="num">Tax<th class="num">Deductions<th class="num">Net${edit && html`<th><span class="dim">Remove</span>`}</tr></thead>
     ${groups.map(({ p, apvs }) => html`<tbody><tr class="grp"><th scope="rowgroup" colspan="${patients ? 4 : 3}">${p.doctor} <span class="dim">${apvs.some((a) => a.particulars) ? plural(new Set(apvs.map((a) => a.particulars || a.apv_no)).size, 'patient') : plural(apvs.length, 'line')}</span></th><td class="num">${money(p.gross)}<td class="num">${apvs.every((a) => a.taxed) ? '' : pct(p.rate_bp)}<td class="num">${money(p.tax)}<td class="num">${money(p.deductions)}<td class="num">${money(p.net)}${edit && html`<td>`}</tr>
-      ${apvs.map((a) => html`<tr>${patients && html`<td>${a.particulars || '–'}`}<td class="nowrap">${a.apv_no}<td class="nowrap">${day(a.apv_date)}<td>${a.department}<td class="num">${money(a.gross)}<td class="num">${a.taxed ? 'After tax' : pct(a.rate_bp)}<td class="num">${money(a.tax)}<td class="num">${edit ? html`<input class="num" inputmode="decimal" data-ded="${a.id}" value="${money(a.deductions)}" aria-label="Deductions for APV ${a.apv_no}, ${p.doctor}">` : money(a.deductions)}<td class="num">${money(a.net)}${edit && html`<td><button class="plain danger" data-rm="${a.id}" data-no="${a.apv_no}" aria-label="Remove APV ${a.apv_no}, ${p.doctor}">Remove</button>`}</tr>`)}</tbody>`)}</table></div>`;
+      ${apvs.map((a) => html`<tr>${patients && html`<td>${a.particulars || '–'}`}<td>${a.apv_no}<td class="nowrap">${day(a.apv_date)}<td>${a.department}<td class="num">${money(a.gross)}<td class="num">${a.taxed ? 'After tax' : pct(a.rate_bp)}<td class="num">${money(a.tax)}<td class="num">${edit ? html`<input class="num" inputmode="decimal" data-ded="${a.id}" value="${money(a.deductions)}" aria-label="Deductions for APV ${a.apv_no}, ${p.doctor}">` : money(a.deductions)}<td class="num">${money(a.net)}${edit && html`<td><button class="remove" data-rm="${a.id}" data-no="${a.apv_no}" aria-label="Remove APV ${a.apv_no}, ${p.doctor}" title="Remove">${icon('minus')}</button>`}</tr>`)}</tbody>`)}</table></div>`;
 }
 
 /** Load the batch in the address, or the most relevant one for this step. */
@@ -1296,17 +1330,17 @@ const pages = {
         const ready = r.items.filter((i) => !i.problems.length), bad = r.items.length - ready.length;
         const names = [...new Set(r.items.filter((i) => i.unknown).map((i) => i.doctor))], read = r.items.reduce((s, i) => s + (i.billed ?? 0), 0);
         $('#preview').innerHTML = html`
-          ${r.tabs ? html`<div class="note"><b>Monthly PF summary with ${plural(r.tabs.length, 'department')}</b><span>Amounts are already after tax, so no tax will be deducted. Don’t also import the detailed reports for the same month, or doctors will be paid twice.</span></div>
-            ${r.skipped.length ? html`<div class="note"><b>${plural(r.skipped.length, 'tab')} not read</b><span>${r.skipped.join(', ')}. Each needs the headings Payment to, Amount and Remarks.</span></div>` : ''}
+          ${r.tabs ? html`<div class="note warn"><b>Monthly PF summary with ${plural(r.tabs.length, 'department')}</b><span>Amounts are already after tax, so no tax will be deducted. Don’t also import the detailed reports for the same month, or doctors will be paid twice.</span></div>
+            ${r.skipped.length ? html`<div class="note warn"><b>${plural(r.skipped.length, 'tab')} not read</b><span>${r.skipped.join(', ')}. Each needs the headings Payment to, Amount and Remarks.</span></div>` : ''}
             <details class="panel"><summary>Departments</summary><div class="scroll"><table><thead><tr><th>Department<th class="num">Lines<th class="num">Sum of lines<th class="num">Total in file<th class="num">Difference</tr></thead><tbody>${r.tabs.map((t) => html`<tr><td>${t.name}<td class="num">${t.lines}<td class="num">${money(t.sum)}<td class="num">${money(t.total)}<td class="num">${t.total == null ? '–' : money(t.sum - t.total)}</tr>`)}</tbody></table></div></details>` : ''}
           <details class="panel" ${r.tabs && 'hidden'} ${r.missing.length > 0 && 'open'}><summary>Match columns</summary><div class="pad"><div class="fields">${r.fields.map((f) => html`<label class="f">${f.label}${f.required && ' (required)'}<select data-col="${f.key}"><option value="">Not in this file</option>${r.headings.map((h, i) => h && html`<option value="${i}" ${r.map[f.key] === i && 'selected'}>${h}</option>`)}</select></label>`)}</div></div></details>
           ${r.missing.length ? html`<div class="note red">Choose the column for: ${r.missing.join(', ')}.</div>`
           : !r.items.length ? empty('No APVs found', 'This file has headings but no APV rows under them. Check the column matches or choose another file.')
-          : html`${names.length > 0 && html`<div class="note"><b>${plural(names.length, 'doctor')} not in your list yet</b><span>Add them now, then fill in their bank accounts${r.tabs ? '' : ' and tax rates'} before generating the file.</span><div><button id="addall">Add ${plural(names.length, 'Doctor')}</button></div></div>`}
+          : html`${names.length > 0 && html`<div class="note warn"><b>${plural(names.length, 'doctor')} not in your list yet</b><span>Add them now, then fill in their bank accounts${r.tabs ? '' : ' and tax rates'} before sending for approval.</span><div><button id="addall">Add ${plural(names.length, 'Doctor')}</button></div></div>`}
             ${r.report_total != null && (r.report_total !== read && Math.abs(r.report_total - read) < 100 ? html`<div class="note">The rows add up to ₱${money(read)}. The file’s total is ₱${money(r.report_total)}, a difference of ${money(Math.abs(read - r.report_total))}, usually from rounding.</div>` : r.report_total === read ? html`<div class="note green">All rows add up to the report’s total of ₱${money(read)}.</div>` : html`<div class="note red">The rows add up to ₱${money(read)}, but the report’s total is ₱${money(r.report_total)}. Check the file before importing.</div>`)}
             <section class="panel"><header><h2>${ready.length} of ${plural(r.items.length, 'row')} ready</h2><button class="primary" id="go" ${!ready.length && 'disabled'}>Import ${plural(ready.length, 'APV')}</button></header>
             ${bad > 0 && html`<p class="pad dim">Rows with a problem won’t be imported. Fix them and import the file again; rows already imported are skipped.</p>`}
-            <div class="scroll"><table><thead><tr><th>Row<th>APV number<th>Date<th>Doctor<th>${r.tabs ? 'Department' : 'Patient'}<th class="num">PF to pay<th class="num">Deductions<th>Status</tr></thead><tbody>${r.items.map((i) => html`<tr><td>${i.row}<td class="nowrap">${i.apv_no || '–'}<td class="nowrap">${day(i.apv_date)}<td>${i.doctor || '–'}<td>${i.particulars || i.department || '–'}<td class="num">${money(i.gross)}<td class="num">${money(i.deductions)}<td><div class="row">${i.problems.length ? i.problems.map((p) => html`<span class="badge red">${p}</span>`) : html`<span class="badge green">Ready</span>`}${i.paid > 0 && !i.problems.length && html`<span class="badge">Less ${money(i.paid)} already paid</span>`}${i.unknown && html`<button data-add="${i.doctor}" aria-label="Add ${i.doctor}">Add Doctor</button>`}</div></tr>`)}</tbody>
+            <div class="scroll"><table><thead><tr><th>Row<th>APV number<th>Date<th class="who">Doctor<th>${r.tabs ? 'Department' : 'Patient'}<th class="num">PF to pay<th class="num">Deductions<th>Status</tr></thead><tbody>${r.items.map((i) => html`<tr><td>${i.row}<td>${i.apv_no || '–'}<td class="nowrap">${day(i.apv_date)}<td>${i.doctor || '–'}<td>${i.particulars || i.department || '–'}<td class="num">${money(i.gross)}<td class="num">${money(i.deductions)}<td><div class="row">${i.problems.length ? i.problems.map((p) => html`<span class="badge red">${p}</span>`) : html`<span class="badge green">Ready</span>`}${i.paid > 0 && !i.problems.length && html`<span class="badge">Less ${money(i.paid)} already paid</span>`}${i.unknown && html`<button data-add="${i.doctor}" aria-label="Add ${i.doctor}">Add Doctor</button>`}</div></tr>`)}</tbody>
             <tfoot><tr><td colspan="5">Ready to import<td class="num">${money(ready.reduce((s, i) => s + i.gross, 0))}<td class="num">${money(ready.reduce((s, i) => s + i.deductions, 0))}<td></tr></tfoot></table></div></section>`}`;
         $$('[data-col]').forEach((s) => { s.onchange = () => { columns = Object.fromEntries($$('[data-col]').map((x) => [x.dataset.col, x.value === '' ? null : +x.value])); load(); }; });
         $$('[data-add]').forEach((b) => { b.onclick = () => doctorSheet({ name: b.dataset.add }); });
@@ -1405,7 +1439,7 @@ const pages = {
   async doctors() {
     const list = await api('GET', '/doctors');
     return () => {
-      page('Doctors', list.length ? html`<label class="f">Search<input type="search" id="find" placeholder="Name, TIN or account number"></label><section class="panel"><div class="scroll"><table><thead><tr><th>Doctor<th>TIN<th class="num">Tax rate<th>Account number<th>Bank<th>Account name${canPrepare() && html`<th><span class="dim">Edit</span>`}</tr></thead>
+      page('Doctors', list.length ? html`<input type="search" id="find" aria-label="Search doctors" placeholder="Search name, TIN or account number"><section class="panel"><div class="scroll"><table><thead><tr><th class="who">Doctor<th>TIN<th class="num">Tax rate<th>Account number<th>Bank<th>Account name${canPrepare() && html`<th><span class="dim">Edit</span>`}</tr></thead>
         <tbody>${list.map((d) => html`<tr data-s="${`${d.name} ${d.tin} ${d.account_no}`.toLowerCase()}"><td>${d.name}<td class="nowrap">${d.tin || '–'}<td class="num">${d.rate_bp == null ? html`<span class="badge red">Missing</span>` : pct(d.rate_bp)}<td>${d.account_no || html`<span class="badge red">Missing</span>`}<td>${d.bank || html`<span class="badge red">Missing</span>`}<td>${d.account_name || '–'}${canPrepare() && html`<td><button data-ed="${d.id}" aria-label="Edit ${d.name}">Edit</button>`}</tr>`)}</tbody></table></div><p class="pad dim" id="none" hidden>No doctors match your search.</p></section>`
         : empty('No doctors yet', 'Import a list with the headings Doctor, TIN, Tax Rate, Account Number, Account Name and Destination Bank, or add doctors one at a time. The payment tracker works too: it fills in banks and account numbers.'),
       canPrepare() && html`${local && html`<button id="trk">Sample Tracker</button>`}<button id="imp">Import List</button><input type="file" id="impf" accept=".xlsx,.csv" hidden><button class="primary" id="add">Add Doctor</button>`);
@@ -1473,7 +1507,7 @@ function payLines(b) {
   return [...lines.values()];
 }
 const PAID = { paid: ['Paid', 'green'], pending: ['Pending', 'orange'], failed: ['Failed', 'red'], '': ['Not paid yet', ''] };
-const payTable = (rows) => html`<div class="scroll"><table><thead><tr><th>Doctor<th>Bank<th>Account number<th>Department<th class="num">Amount<th>Status<th>Bank reference<th>Date</tr></thead><tbody>
+const payTable = (rows) => html`<div class="scroll"><table><thead><tr><th class="who">Doctor<th>Bank<th>Account number<th>Department<th class="num">Amount<th>Status<th>Bank reference<th>Date</tr></thead><tbody>
   ${rows.map((r) => html`<tr><td>${r.p.doctor}<td>${r.p.bank}<td class="nowrap">${r.p.account_no}<td>${r.department}<td class="num">${money(r.net)}<td><span class="badge ${PAID[r.state][1]}">${PAID[r.state][0]}</span>${r.state === 'failed' && html`<div class="dim">${r.status}</div>`}<td class="nowrap">${r.ref || '–'}<td class="nowrap">${day(r.date)}</tr>`)}</tbody>
   <tfoot><tr><td colspan="4">Total<td class="num">${money(rows.reduce((s, r) => s + r.net, 0))}<td colspan="3"></tr></tfoot></table></div>`;
 const bankTotals = (b) => html`<dl class="panel sum">${[['Net to pay', b.totals.net], ['Paid', b.bank.paid], ['Pending', b.bank.pending], ['Failed', b.bank.failed], ['Not paid yet', b.bank.unpaid]].map(([k, v]) => html`<div><dt>${k}</dt><dd>₱${money(v)}</dd></div>`)}</dl>`;
@@ -1483,7 +1517,7 @@ const doublesNote = (b) => b.doubles.length > 0 && html`<div class="note red"><b
 function resultReview(r, file) {
   const ready = r.items.filter((i) => i.type !== 'problem'), bad = r.items.filter((i) => i.type === 'problem');
   const skipped = [[r.same, 'already imported'], [r.earlier, 'dated before the batch was approved'], [r.other, 'to accounts not in an approved batch']].filter(([n]) => n).map(([n, t]) => `${n} ${t}`);
-  const table = (list) => html`<div class="scroll"><table><thead><tr><th>Bank reference<th>Date<th>Doctor<th class="num">Amount<th>Bank status<th>Result</tr></thead><tbody>
+  const table = (list) => html`<div class="scroll"><table><thead><tr><th>Bank reference<th>Date<th class="who">Doctor<th class="num">Amount<th>Bank status<th>Result</tr></thead><tbody>
     ${list.map((i) => html`<tr><td class="nowrap">${i.ref}<td class="nowrap">${day(i.date)}<td>${i.doctor}<td class="num">${money(i.amount)}<td><span class="badge ${PAID[i.state][1]}">${PAID[i.state][0]}</span><div class="dim">${i.status}</div><td>${i.batch && `${i.batch} · `}${i.covers}</tr>`)}</tbody></table></div>`;
   page('Security Bank', html`${skipped.length > 0 && html`<div class="note"><b>Skipped payments</b><span>${skipped.join('; ')}</span></div>`}
     ${bad.length > 0 && html`<section class="panel"><header><h2>${bad.length} to check</h2><span class="dim">Not imported</span></header>${table(bad)}</section>`}
@@ -1508,11 +1542,11 @@ function trackerReview(t) {
     page('Doctors', html`<div class="note"><b>Payment tracker: review before saving</b><span>Only blank details are filled in. An account number already on the Doctors page is never replaced.</span>
         ${t.unnamed > 0 && html`<span>${plural(t.unnamed, 'payment')} skipped because the Name column is empty.</span>`}</div>
       ${fresh > 0 && html`<label class="c"><input type="checkbox" id="fresh" ${add && 'checked'}> Also add ${plural(fresh, 'person', 'people')} not on the Doctors page</label>`}
-      ${check.length > 0 && html`<section class="panel"><header><h2>${check.length} to check</h2><span class="dim">Left blank unless you choose an account</span></header><div class="scroll"><table><thead><tr><th>Doctor<th>Why<th>Account to use</tr></thead><tbody>
+      ${check.length > 0 && html`<section class="panel"><header><h2>${check.length} to check</h2><span class="dim">Left blank unless you choose an account</span></header><div class="scroll"><table><thead><tr><th class="who">Doctor<th>Why<th>Account to use</tr></thead><tbody>
         ${check.map((i) => html`<tr><td>${i.name}${i.new && html` <span class="badge">New</span>`}<td>${i.reasons.map((r) => html`<div>${r}</div>`)}<td><select data-pick="${t.items.indexOf(i)}" aria-label="Account for ${i.name}"><option value="">Leave blank</option>${i.options.map((o, n) => html`<option value="${n}" ${picks.get(i) === n && 'selected'}>${account(o)} (${o.paid} paid${o.last ? `, last ${day(o.last)}` : ''})</option>`)}</select></tr>`)}</tbody></table></div></section>`}
-      ${differs.length > 0 && html`<section class="panel"><header><h2>${differs.length} different from the Doctors page</h2><span class="dim">Not changed</span></header><div class="scroll"><table><thead><tr><th>Doctor<th>On the Doctors page<th>In the tracker</tr></thead><tbody>
+      ${differs.length > 0 && html`<section class="panel"><header><h2>${differs.length} different from the Doctors page</h2><span class="dim">Not changed</span></header><div class="scroll"><table><thead><tr><th class="who">Doctor<th>On the Doctors page<th>In the tracker</tr></thead><tbody>
         ${differs.map((i) => html`<tr><td>${i.name}<td>${account(i)}<td>${i.options.map((o) => html`<div>${account(o)}</div>`)}</tr>`)}</tbody></table></div></section>`}
-      <section class="panel"><header><h2>${ready.length} ready to fill in</h2><span class="dim">${t.on_file ? `${t.on_file} already on file` : ''}</span></header>${ready.length > 0 && html`<div class="scroll"><table><thead><tr><th>Doctor<th>Bank<th>Account number<th class="num">Paid<th>Last payment</tr></thead><tbody>
+      <section class="panel"><header><h2>${ready.length} ready to fill in</h2><span class="dim">${t.on_file ? `${t.on_file} already on file` : ''}</span></header>${ready.length > 0 && html`<div class="scroll"><table><thead><tr><th class="who">Doctor<th>Bank<th>Account number<th class="num">Paid<th>Last payment</tr></thead><tbody>
         ${ready.map((i) => html`<tr><td>${i.name}${i.new && html` <span class="badge">New</span>`}<td>${i.options[0].bank}<td>${i.options[0].account_no}<td class="num">${i.options[0].paid}<td class="nowrap">${day(i.options[0].last)}</tr>`)}</tbody></table></div>`}</section>
       ${t.missing.length > 0 && html`<details class="panel"><summary>${plural(t.missing.length, 'doctor')} not found in the tracker</summary><div class="pad">${t.missing.join('; ')}</div></details>`}`,
       html`<button id="tcancel">Cancel</button><button class="primary" id="tsave"></button>`);
