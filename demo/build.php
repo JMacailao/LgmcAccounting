@@ -22,7 +22,7 @@ file_put_contents("$root/quick-accounts-test.html", <<<HTML
 <head>
 <meta charset="utf-8">
 <title>Quick Accounts</title>
-<meta name="claude:search" content="Test version of an accounting app for paying doctors' professional fees. A person imports department APV files, sees tax and net pay computed, generates a Security Bank Excel file and approves the batch. Side navigation bar, tables and forms in a clean macOS style. Uses made-up sample data kept in the browser.">
+<meta name="claude:search" content="Test version of an accounting app for paying doctors' professional fees. A person imports department APV files, sees tax and net pay computed, gets the director's approval, imports the bank's result and sees a summary. Side navigation bar, tables and forms in a clean macOS style. Uses made-up sample data kept in the browser.">
 <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
 <meta name="color-scheme" content="light dark">
 <link rel="icon" href="$icon">

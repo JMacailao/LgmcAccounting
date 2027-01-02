@@ -3,15 +3,15 @@
 <head>
 <meta charset="utf-8">
 <title>Quick Accounts</title>
-<meta name="claude:search" content="Test version of an accounting app for paying doctors' professional fees. A person imports department APV files, sees tax and net pay computed, generates a Security Bank Excel file and approves the batch. Side navigation bar, tables and forms in a clean macOS style. Uses made-up sample data kept in the browser.">
+<meta name="claude:search" content="Test version of an accounting app for paying doctors' professional fees. A person imports department APV files, sees tax and net pay computed, gets the director's approval, imports the bank's result and sees a summary. Side navigation bar, tables and forms in a clean macOS style. Uses made-up sample data kept in the browser.">
 <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
 <meta name="color-scheme" content="light dark">
-<link rel="icon" href="data:image/svg+xml;base64,PHN2ZyB4bWxucz0iaHR0cDovL3d3dy53My5vcmcvMjAwMC9zdmciIHZpZXdCb3g9IjAgMCA2NCA2NCI+PHJlY3Qgd2lkdGg9IjY0IiBoZWlnaHQ9IjY0IiByeD0iMTUiIGZpbGw9IiMwMDcxZTMiLz48ZyBmaWxsPSJub25lIiBzdHJva2U9IiNmZmYiIHN0cm9rZS13aWR0aD0iNC41IiBzdHJva2UtbGluZWNhcD0icm91bmQiIHN0cm9rZS1saW5lam9pbj0icm91bmQiPjxwYXRoIGQ9Ik0xOCAxNGgyMGw5IDl2MjdIMTh6Ii8+PHBhdGggZD0ibTI1IDM2IDYgNiAxMC0xMiIvPjwvZz48L3N2Zz4K">
+<link rel="icon" href="data:image/svg+xml;base64,PHN2ZyB4bWxucz0iaHR0cDovL3d3dy53My5vcmcvMjAwMC9zdmciIHZpZXdCb3g9IjAgMCA2NCA2NCI+PHJlY3Qgd2lkdGg9IjY0IiBoZWlnaHQ9IjY0IiByeD0iMTUiIGZpbGw9IiMwMDcxZTMiLz48ZyBmaWxsPSJub25lIiBzdHJva2U9IiNmZmYiIHN0cm9rZS13aWR0aD0iNiIgdHJhbnNmb3JtPSJ0cmFuc2xhdGUoLTMgMSkiPjxwYXRoIGQ9Ik0yOC42MSA0Ni4zOEExNS41IDE1LjUgMCAxIDEgNDMuNTAgMjIuNTYiLz48cGF0aCBkPSJNMzIuODAwIDM2LjcwMCAzOS4xMDAgNDMgNTQuNjAwIDI0LjcwMCIgc3Ryb2tlLWxpbmVjYXA9InJvdW5kIiBzdHJva2UtbGluZWpvaW49InJvdW5kIi8+PC9nPjwvc3ZnPgo=">
 <!-- Built by demo/build.php. Change public/ or demo/local.js instead of this file. -->
 <style>
 :root {
   --bg: #f5f5f7; --panel: #fff; --glass: rgb(255 255 255 / .72); --text: #1d1d1f; --dim: #62626a; --line: rgb(0 0 0 / .12);
-  --fill: rgb(0 0 0 / .055); --fill-2: rgb(0 0 0 / .09); --accent: #0071e3; --accent-hover: #0064ca; --link: #0062c4;
+  --fill: rgb(0 0 0 / .055); --fill-2: rgb(0 0 0 / .09); --accent: #0071e3; --logo: #0071e3; --accent-hover: #0064ca; --link: #0062c4;
   --red: #c41e16; --red-bg: rgb(255 59 48 / .1); --green: #1b6e33; --green-bg: rgb(52 199 89 / .16);
   --orange: #8f4700; --orange-bg: rgb(255 149 0 / .15); --blue-bg: rgb(0 113 227 / .11);
   --radius: 16px; --shadow: 0 1px 2px rgb(0 0 0 / .05), 0 8px 28px rgb(0 0 0 / .09); --hover: rgb(0 0 0 / .035);
@@ -22,7 +22,7 @@
 @media (prefers-color-scheme: dark) {
   :root {
     --bg: #1c1c1e; --panel: #2a2a2c; --glass: rgb(50 50 54 / .72); --text: #f5f5f7; --dim: #a9a9b1; --line: rgb(255 255 255 / .14);
-    --fill: rgb(255 255 255 / .08); --fill-2: rgb(255 255 255 / .14); --link: #5eb0ff;
+    --fill: rgb(255 255 255 / .08); --fill-2: rgb(255 255 255 / .14); --link: #5eb0ff; --logo: #3d9bff;
     --red: #ff8078; --red-bg: rgb(255 69 58 / .16); --green: #5fdb7f; --green-bg: rgb(48 209 88 / .16);
     --orange: #ffb340; --orange-bg: rgb(255 159 10 / .16); --blue-bg: rgb(10 132 255 / .2); --shadow: 0 1px 2px rgb(0 0 0 / .3), 0 10px 30px rgb(0 0 0 / .4); --hover: rgb(255 255 255 / .045);
     --updown: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 12 16' fill='none' stroke='%23a9a9b1' stroke-width='1.8' stroke-linecap='round' stroke-linejoin='round'%3E%3Cpath d='m3 6 3-3 3 3M3 10l3 3 3-3'/%3E%3C/svg%3E");
@@ -40,7 +40,7 @@ h2 { font-size: 1.0625rem; font-weight: 600; }
 .dim { color: var(--dim); }
 a { color: var(--link); }
 svg.i { width: 20px; height: 20px; flex: none; fill: none; stroke: currentColor; stroke-width: 1.6; stroke-linecap: round; stroke-linejoin: round; }
-:focus-visible { outline: 3px solid color-mix(in srgb, var(--accent) 60%, transparent); outline-offset: 2px; }
+:focus-visible:not(main) { outline: 3px solid color-mix(in srgb, var(--accent) 60%, transparent); outline-offset: 2px; }
 
 /* shell */
 .shell { display: grid; grid-template-columns: 256px minmax(0, 1fr); min-height: 100dvh; }
@@ -48,7 +48,8 @@ svg.i { width: 20px; height: 20px; flex: none; fill: none; stroke: currentColor;
 .shell.closed .side { display: none; }
 .side { position: sticky; top: 8px; height: calc(100dvh - 16px); margin: 8px 0 8px 8px; display: flex; flex-direction: column; gap: 2px; padding: 16px 10px 12px; background: var(--glass); backdrop-filter: blur(30px) saturate(1.8); border: 1px solid var(--line); border-radius: 20px; box-shadow: var(--shadow); overflow-y: auto; z-index: 20; }
 .brand { display: flex; align-items: center; gap: 10px; padding: 0 8px 16px; font-size: 1rem; font-weight: 600; }
-.brand img { width: 30px; height: 30px; }
+.logo { display: block; height: auto; }
+.brand .logo { width: 176px; }
 .group { padding: 14px 10px 4px; font-size: .75rem; font-weight: 600; color: var(--dim); }
 .nav { display: flex; align-items: center; gap: 10px; min-height: 36px; padding: 6px 10px; border-radius: 10px; color: var(--text); text-decoration: none; }
 .nav svg { color: var(--link); }
@@ -162,8 +163,10 @@ dialog .actions { display: flex; justify-content: flex-end; gap: 8px; margin-top
 .auth { min-height: 100dvh; display: grid; place-items: center; padding: 20px; }
 .auth form { width: min(360px, 100%); display: grid; gap: 16px; }
 .auth header { display: grid; justify-items: center; text-align: center; gap: 8px; margin-bottom: 6px; }
-.auth img { width: 64px; }
+.auth .logo { width: min(270px, 100%); }
+.auth h1 { display: grid; justify-items: center; width: 100%; }
 
+@media (max-width: 1100px) { .flow { gap: 26px; } .flow li + li::before { left: -23px; width: 18px; } .flow li + li::after { left: -11px; } .flow a { padding: 14px 10px; } .flow span { display: none; } }
 @media (max-width: 860px) {
   .shell, .shell.closed { grid-template-columns: minmax(0, 1fr); }
   .side, .shell.closed .side { display: flex; position: fixed; inset: 8px auto 8px 8px; margin: 0; height: auto; width: 280px; background: color-mix(in srgb, var(--bg) 92%, transparent); visibility: hidden; transform: translateX(calc(-100% - 16px)); transition: transform .25s ease, visibility .25s; }
@@ -183,7 +186,7 @@ dialog .actions { display: flex; justify-content: flex-end; gap: 8px; margin-top
   .flow li + li::before { left: 54px; right: 0; top: 0; width: auto; border-top: 1px solid var(--line); z-index: 1; }
   .flow li + li::after { display: none; }
   .flow a { grid-template-columns: 24px minmax(0, 1fr); gap: 1px 14px; padding: 11px 16px; border: 0; border-radius: 0; }
-  .flow svg { grid-row: span 2; align-self: center; }
+  .flow svg { grid-row: span 2; align-self: center; } .flow span { display: block; }
 }
 @media (pointer: coarse) {
   button, .btn, input, select, .nav { min-height: 44px; } .icon, .remove { width: 44px; min-height: 44px; }
@@ -195,7 +198,7 @@ dialog .actions { display: flex; justify-content: flex-end; gap: 8px; margin-top
 
 :root[data-theme=light] { color-scheme: light;
   --bg: #f5f5f7; --panel: #fff; --glass: rgb(255 255 255 / .72); --text: #1d1d1f; --dim: #62626a; --line: rgb(0 0 0 / .12);
-  --fill: rgb(0 0 0 / .055); --fill-2: rgb(0 0 0 / .09); --accent: #0071e3; --accent-hover: #0064ca; --link: #0062c4;
+  --fill: rgb(0 0 0 / .055); --fill-2: rgb(0 0 0 / .09); --accent: #0071e3; --logo: #0071e3; --accent-hover: #0064ca; --link: #0062c4;
   --red: #c41e16; --red-bg: rgb(255 59 48 / .1); --green: #1b6e33; --green-bg: rgb(52 199 89 / .16);
   --orange: #8f4700; --orange-bg: rgb(255 149 0 / .15); --blue-bg: rgb(0 113 227 / .11);
   --radius: 16px; --shadow: 0 1px 2px rgb(0 0 0 / .05), 0 8px 28px rgb(0 0 0 / .09); --hover: rgb(0 0 0 / .035);
@@ -205,7 +208,7 @@ dialog .actions { display: flex; justify-content: flex-end; gap: 8px; margin-top
 }
 :root[data-theme=dark] { color-scheme: dark;
     --bg: #1c1c1e; --panel: #2a2a2c; --glass: rgb(50 50 54 / .72); --text: #f5f5f7; --dim: #a9a9b1; --line: rgb(255 255 255 / .14);
-    --fill: rgb(255 255 255 / .08); --fill-2: rgb(255 255 255 / .14); --link: #5eb0ff;
+    --fill: rgb(255 255 255 / .08); --fill-2: rgb(255 255 255 / .14); --link: #5eb0ff; --logo: #3d9bff;
     --red: #ff8078; --red-bg: rgb(255 69 58 / .16); --green: #5fdb7f; --green-bg: rgb(48 209 88 / .16);
     --orange: #ffb340; --orange-bg: rgb(255 159 10 / .16); --blue-bg: rgb(10 132 255 / .2); --shadow: 0 1px 2px rgb(0 0 0 / .3), 0 10px 30px rgb(0 0 0 / .4); --hover: rgb(255 255 255 / .045);
     --updown: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 12 16' fill='none' stroke='%23a9a9b1' stroke-width='1.8' stroke-linecap='round' stroke-linejoin='round'%3E%3Cpath d='m3 6 3-3 3 3M3 10l3 3 3-3'/%3E%3C/svg%3E");
@@ -1128,6 +1131,7 @@ const icons = {
   minus: '<circle cx="12" cy="12" r="9"/><path d="M8 12h8"/>',
   side: '<rect x="3" y="4" width="18" height="16" rx="3"/><path d="M9 4v16"/>',
 };
+const logo = new Safe(`<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 590 100" class="logo" role="img" aria-label="Quick Accounts"><path d="M34.71 76.80A27 27 0 1 1 60.64 35.29" fill="none" stroke="currentColor" stroke-width="10.5"/><path d="M42 60 53 71 80 39" fill="none" stroke="var(--logo)" stroke-width="10.5" stroke-linecap="round" stroke-linejoin="round"/><path fill="currentColor" d="M106.33 77.94Q101.65 77.94 98.41 76.06Q95.18 74.19 93.46 70.25Q91.74 66.31 91.74 60.07V38H102.04V57.97Q102.04 61.87 102.94 64.09Q103.83 66.31 105.51 67.29Q107.19 68.26 109.29 68.26Q113.35 68.34 115.46 65.81Q117.56 63.27 117.56 58.44V38H127.86V77H118.19L117.8 71.7Q115.85 74.66 112.92 76.3Q110 77.94 106.33 77.94ZM136.17 77V38H146.47V77ZM141.32 31.68Q138.98 31.68 137.19 29.93Q135.39 28.17 135.39 25.75Q135.39 23.34 137.19 21.58Q138.98 19.83 141.32 19.83Q143.74 19.83 145.49 21.58Q147.25 23.34 147.25 25.75Q147.25 28.17 145.49 29.93Q143.74 31.68 141.32 31.68ZM173.58 77.94Q167.5 77.94 162.74 75.32Q157.98 72.71 155.33 68.07Q152.68 63.43 152.68 57.5Q152.68 51.49 155.33 46.89Q157.98 42.29 162.66 39.68Q167.34 37.06 173.43 37.06Q179.28 37.06 184.11 39.95Q188.95 42.84 191.13 48.3L181.46 51.73Q180.37 49.47 178.07 48.1Q175.77 46.74 172.96 46.74Q170.07 46.74 167.89 48.1Q165.71 49.47 164.46 51.88Q163.21 54.3 163.21 57.5Q163.21 60.7 164.46 63.08Q165.71 65.46 167.97 66.86Q170.23 68.26 173.12 68.26Q175.92 68.26 178.22 66.78Q180.53 65.3 181.62 62.88L191.37 66.31Q189.11 71.85 184.31 74.89Q179.51 77.94 173.58 77.94ZM196.17 77V22.4H206.47V52.51L219.81 38H232.05L217.31 54.46L233.22 77H221.13L210.76 61.87L206.47 66.55V77ZM250.48 77 272.01 22.4H283.4L304.92 77H293.61L288.93 64.99H266.47L261.79 77ZM269.98 55.55H285.42L277.7 35.74ZM326.73 77.94Q320.65 77.94 315.89 75.32Q311.13 72.71 308.48 68.07Q305.83 63.43 305.83 57.5Q305.83 51.49 308.48 46.89Q311.13 42.29 315.81 39.68Q320.49 37.06 326.58 37.06Q332.43 37.06 337.26 39.95Q342.1 42.84 344.28 48.3L334.61 51.73Q333.52 49.47 331.22 48.1Q328.92 46.74 326.11 46.74Q323.22 46.74 321.04 48.1Q318.86 49.47 317.61 51.88Q316.36 54.3 316.36 57.5Q316.36 60.7 317.61 63.08Q318.86 65.46 321.12 66.86Q323.38 68.26 326.27 68.26Q329.07 68.26 331.37 66.78Q333.68 65.3 334.77 62.88L344.52 66.31Q342.26 71.85 337.46 74.89Q332.66 77.94 326.73 77.94ZM368.12 77.94Q362.04 77.94 357.28 75.32Q352.52 72.71 349.87 68.07Q347.22 63.43 347.22 57.5Q347.22 51.49 349.87 46.89Q352.52 42.29 357.2 39.68Q361.88 37.06 367.97 37.06Q373.82 37.06 378.65 39.95Q383.49 42.84 385.67 48.3L376 51.73Q374.91 49.47 372.61 48.1Q370.31 46.74 367.5 46.74Q364.61 46.74 362.43 48.1Q360.24 49.47 359 51.88Q357.75 54.3 357.75 57.5Q357.75 60.7 359 63.08Q360.24 65.46 362.51 66.86Q364.77 68.26 367.65 68.26Q370.46 68.26 372.76 66.78Q375.06 65.3 376.16 62.88L385.91 66.31Q383.64 71.85 378.85 74.89Q374.05 77.94 368.12 77.94ZM409.04 77.94Q403.11 77.94 398.47 75.32Q393.83 72.71 391.22 68.11Q388.61 63.51 388.61 57.5Q388.61 51.49 391.18 46.89Q393.75 42.29 398.36 39.68Q402.96 37.06 408.89 37.06Q414.89 37.06 419.49 39.68Q424.1 42.29 426.67 46.89Q429.24 51.49 429.24 57.5Q429.24 63.51 426.67 68.11Q424.1 72.71 419.53 75.32Q414.97 77.94 409.04 77.94ZM409.04 68.42Q411.93 68.42 414.11 67.02Q416.3 65.61 417.5 63.16Q418.71 60.7 418.71 57.5Q418.71 54.3 417.47 51.84Q416.22 49.39 413.99 47.98Q411.77 46.58 408.89 46.58Q406.08 46.58 403.85 47.98Q401.63 49.39 400.38 51.84Q399.14 54.3 399.14 57.5Q399.14 60.7 400.38 63.16Q401.63 65.61 403.89 67.02Q406.16 68.42 409.04 68.42ZM448.71 77.94Q444.03 77.94 440.8 76.06Q437.56 74.19 435.84 70.25Q434.13 66.31 434.13 60.07V38H444.42V57.97Q444.42 61.87 445.32 64.09Q446.22 66.31 447.89 67.29Q449.57 68.26 451.68 68.26Q455.73 68.34 457.84 65.81Q459.95 63.27 459.95 58.44V38H470.24V77H460.57L460.18 71.7Q458.23 74.66 455.3 76.3Q452.38 77.94 448.71 77.94ZM477.93 77V38H487.61L488.07 43.3Q489.95 40.26 492.87 38.66Q495.8 37.06 499.54 37.06Q504.14 37.06 507.42 38.94Q510.69 40.81 512.41 44.75Q514.13 48.69 514.05 54.93V77H503.75V57.03Q503.75 53.05 502.85 50.87Q501.96 48.69 500.32 47.71Q498.68 46.74 496.5 46.74Q492.52 46.66 490.37 49.15Q488.23 51.65 488.23 56.56V77ZM537.11 77.94Q530.63 77.94 527.32 74.74Q524 71.54 524 65.61V46.74H517.68V38H524V25.83H534.3V38H544.05V46.74H534.3V63.35Q534.3 65.85 535.39 67.13Q536.48 68.42 538.59 68.42Q539.37 68.42 540.3 68.07Q541.24 67.72 542.25 67.02L545.84 74.74Q543.97 76.14 541.67 77.04Q539.37 77.94 537.11 77.94ZM565.78 77.94Q562.04 77.94 558.76 76.81Q555.48 75.67 552.99 73.53Q550.49 71.38 549.09 68.26L557.9 64.21Q559.07 66.08 561.1 67.44Q563.13 68.81 565.78 68.81Q568.35 68.81 569.76 68.07Q571.16 67.33 571.16 65.92Q571.16 64.52 570.03 63.86Q568.9 63.19 566.95 62.73L563.36 61.79Q557.75 60.31 554.51 57.07Q551.27 53.83 551.27 49.62Q551.27 43.62 555.13 40.34Q558.99 37.06 566.09 37.06Q569.76 37.06 572.92 38.16Q576.08 39.25 578.34 41.2Q580.6 43.15 581.46 45.72L572.96 49.62Q572.41 48.06 570.3 47.09Q568.2 46.11 566.09 46.11Q563.99 46.11 562.85 47.01Q561.72 47.91 561.72 49.47Q561.72 50.48 562.82 51.14Q563.91 51.81 565.94 52.27L571.01 53.52Q574.83 54.46 577.13 56.52Q579.43 58.59 580.48 61.13Q581.54 63.66 581.54 66.08Q581.54 69.59 579.47 72.28Q577.4 74.97 573.85 76.45Q570.3 77.94 565.78 77.94Z"/></svg>`);
 const icon = (n) => new Safe(`<svg class="i" viewBox="0 0 24 24" aria-hidden="true">${icons[n]}</svg>`);
 
 let user = null, renderId = 0;
@@ -1181,7 +1185,7 @@ async function boot() {
   if (s.user) { user = s.user; shell(); return route(); }
   document.title = 'Quick Accounts';
   $('#root').innerHTML = html`<div class="auth"><form>
-    <header><img src="data:image/svg+xml;base64,PHN2ZyB4bWxucz0iaHR0cDovL3d3dy53My5vcmcvMjAwMC9zdmciIHZpZXdCb3g9IjAgMCA2NCA2NCI+PHJlY3Qgd2lkdGg9IjY0IiBoZWlnaHQ9IjY0IiByeD0iMTUiIGZpbGw9IiMwMDcxZTMiLz48ZyBmaWxsPSJub25lIiBzdHJva2U9IiNmZmYiIHN0cm9rZS13aWR0aD0iNC41IiBzdHJva2UtbGluZWNhcD0icm91bmQiIHN0cm9rZS1saW5lam9pbj0icm91bmQiPjxwYXRoIGQ9Ik0xOCAxNGgyMGw5IDl2MjdIMTh6Ii8+PHBhdGggZD0ibTI1IDM2IDYgNiAxMC0xMiIvPjwvZz48L3N2Zz4K" alt=""><h1>Quick Accounts</h1><p class="dim">${s.setup ? 'Create the first administrator account to get started.' : 'Doctors’ professional fee payments'}</p></header>
+    <header><h1>${logo}</h1><p class="dim">${s.setup ? 'Create the first administrator account to get started.' : 'Doctors’ professional fee payments'}</p></header>
     ${s.setup && html`<label class="f">Your name<input name="name" autocomplete="name" required></label>`}
     <label class="f">Username<input name="username" autocomplete="username" autocapitalize="none" required></label>
     <label class="f">Password<input name="password" type="password" autocomplete="${s.setup ? 'new-password' : 'current-password'}" required>${s.setup && html`<small>At least 8 characters or numbers</small>`}</label>
@@ -1207,7 +1211,7 @@ const ROLES = { admin: 'Administrator', preparer: 'Preparer', approver: 'Directo
 function shell() {
   const link = ([k, l]) => html`<a class="nav" href="#${k}" data-nav="${k}">${icon(k)}${l}<span class="n"></span></a>`;
   $('#root').innerHTML = html`<div class="shell"><nav class="side" id="side" aria-label="Main">
-      <div class="brand"><img src="data:image/svg+xml;base64,PHN2ZyB4bWxucz0iaHR0cDovL3d3dy53My5vcmcvMjAwMC9zdmciIHZpZXdCb3g9IjAgMCA2NCA2NCI+PHJlY3Qgd2lkdGg9IjY0IiBoZWlnaHQ9IjY0IiByeD0iMTUiIGZpbGw9IiMwMDcxZTMiLz48ZyBmaWxsPSJub25lIiBzdHJva2U9IiNmZmYiIHN0cm9rZS13aWR0aD0iNC41IiBzdHJva2UtbGluZWNhcD0icm91bmQiIHN0cm9rZS1saW5lam9pbj0icm91bmQiPjxwYXRoIGQ9Ik0xOCAxNGgyMGw5IDl2MjdIMTh6Ii8+PHBhdGggZD0ibTI1IDM2IDYgNiAxMC0xMiIvPjwvZz48L3N2Zz4K" alt="">Quick Accounts</div>
+      <div class="brand">${logo}</div>
       ${link(['start', 'Start'])}<div class="group">PF payment</div>${FLOW.map(link)}
       <div class="group">Manage</div>${link(['doctors', 'Doctors'])}${user.role === 'admin' && link(['options', 'Settings'])}
       ${local ? html`<div class="me test"><p class="dim">Test version. Data stays in this browser, so use made-up data only.</p><label class="f">Testing as<select id="who">${local.people.map((p) => html`<option value="${p.id}" ${p.id === user.id && 'selected'}>${ROLES[p.role]}</option>`)}</select></label><button id="reset">Reset Test Data</button></div>` : html`<div class="me"><div><b>${user.name}</b><br><span class="dim">${ROLES[user.role]}</span></div><button class="plain" id="out">Sign Out</button></div>`}
